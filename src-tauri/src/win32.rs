@@ -116,20 +116,66 @@ pub fn compute_drawer_rect(work: &WorkArea, placement: &PlacementConfig, scale: 
 
 #[cfg(target_os = "windows")]
 pub fn apply_tool_window_style(hwnd: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
+        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
-    use windows::Win32::Foundation::HWND;
     let hwnd = HWND(hwnd as *mut std::ffi::c_void);
     unsafe {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         let new_style = (style | WS_EX_TOOLWINDOW.0) & !WS_EX_APPWINDOW.0;
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style as isize);
+
+        let no_round = DWMWCP_DONOTROUND.0 as u32;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &no_round as *const _ as *const _,
+            std::mem::size_of::<u32>() as u32,
+        );
+        let no_border = DWMWA_COLOR_NONE;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            &no_border as *const _ as *const _,
+            std::mem::size_of::<u32>() as u32,
+        );
     }
 }
 
 #[cfg(not(target_os = "windows"))]
 pub fn apply_tool_window_style(_hwnd: isize) {}
+
+#[cfg(target_os = "windows")]
+pub fn current_foreground_hwnd() -> Option<isize> {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.0.is_null() { None } else { Some(hwnd.0 as isize) }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn current_foreground_hwnd() -> Option<isize> {
+    None
+}
+
+#[cfg(target_os = "windows")]
+pub fn restore_foreground_hwnd(hwnd: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+    let hwnd = HWND(hwnd as *mut std::ffi::c_void);
+    if !hwnd.0.is_null() {
+        unsafe {
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn restore_foreground_hwnd(_hwnd: isize) {}
 
 #[cfg(target_os = "windows")]
 pub fn enumerate_monitors() -> Vec<MonitorInfo> {

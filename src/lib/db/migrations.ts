@@ -2,6 +2,7 @@ import type { DbClient } from "./client";
 
 interface Migration {
   version: number;
+  disableForeignKeys?: boolean;
   statements: string[];
 }
 
@@ -55,6 +56,50 @@ export const MIGRATIONS: Migration[] = [
         ON habit_logs (log_date)`,
     ],
   },
+  {
+    version: 2,
+    disableForeignKeys: true,
+    statements: [
+      `CREATE TABLE entries_v2 (
+        id                TEXT PRIMARY KEY,
+        collection        TEXT NOT NULL DEFAULT 'daily'
+                          CHECK (collection IN ('daily', 'inbox', 'future')),
+        log_date          TEXT,
+        parent_id         TEXT REFERENCES entries_v2(id) ON DELETE CASCADE,
+        sort_order        REAL NOT NULL DEFAULT 1000.0,
+        entry_type        TEXT NOT NULL DEFAULT 'task'
+                          CHECK (entry_type IN ('task', 'priority', 'inspiration', 'event', 'note')),
+        status            TEXT NOT NULL DEFAULT 'open'
+                          CHECK (status IN ('open', 'done', 'migrated', 'scheduled')),
+        is_collapsed      INTEGER NOT NULL DEFAULT 0 CHECK (is_collapsed IN (0, 1)),
+        content           TEXT NOT NULL,
+        origin_entry_id   TEXT REFERENCES entries_v2(id) ON DELETE SET NULL,
+        migrated_to_id    TEXT REFERENCES entries_v2(id) ON DELETE SET NULL,
+        created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        completed_at      TEXT
+      )`,
+      `INSERT INTO entries_v2 (
+        id, collection, log_date, parent_id, sort_order, entry_type, status,
+        is_collapsed, content, origin_entry_id, migrated_to_id, created_at, updated_at, completed_at
+      )
+      SELECT
+        id, collection, log_date, parent_id, sort_order,
+        CASE
+          WHEN is_priority = 1 THEN 'priority'
+          WHEN is_inspiration = 1 THEN 'inspiration'
+          ELSE entry_type
+        END,
+        status, is_collapsed, content, origin_entry_id, migrated_to_id, created_at, updated_at, completed_at
+      FROM entries`,
+      `DROP TABLE entries`,
+      `ALTER TABLE entries_v2 RENAME TO entries`,
+      `CREATE INDEX IF NOT EXISTS idx_entries_daily
+        ON entries (collection, log_date, parent_id, sort_order)`,
+      `CREATE INDEX IF NOT EXISTS idx_entries_parent
+        ON entries (parent_id, sort_order)`,
+    ],
+  },
 ];
 
 /** Apply pragmas, then every migration newer than the recorded version. */
@@ -72,9 +117,14 @@ export async function runMigrations(db: DbClient, migrations: Migration[] = MIGR
   const current = rows[0]?.v ?? 0;
 
   for (const m of migrations.filter((m) => m.version > current).sort((a, b) => a.version - b.version)) {
-    await db.transaction(async (tx) => {
-      for (const sql of m.statements) await tx.execute(sql);
-      await tx.execute("INSERT INTO schema_migrations (version) VALUES (?)", [m.version]);
-    });
+    if (m.disableForeignKeys) await db.execute("PRAGMA foreign_keys = OFF");
+    try {
+      await db.transaction(async (tx) => {
+        for (const sql of m.statements) await tx.execute(sql);
+        await tx.execute("INSERT INTO schema_migrations (version) VALUES (?)", [m.version]);
+      });
+    } finally {
+      if (m.disableForeignKeys) await db.execute("PRAGMA foreign_keys = ON");
+    }
   }
 }

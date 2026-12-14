@@ -21,6 +21,15 @@ export function weekdayBit(s: string): number {
   return 1 << parseLocalDate(s).getDay();
 }
 
+const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"] as const;
+
+/** Format 'YYYY-MM-DD' as uppercase 'MON · DEC 14'. */
+export function formatHeaderDate(s: string): string {
+  const d = parseLocalDate(s);
+  return `${DAYS[d.getDay()]} · ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
 export function todayLocal(now: Date = new Date()): string {
   return formatLocalDate(now);
 }

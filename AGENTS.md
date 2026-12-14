@@ -15,6 +15,8 @@ Always check these specifications before implementing a feature:
 
 If a requested feature is listed under **v2 (Out of Scope)** in `docs/PRD_HEXIS.md` (e.g., global search, Markdown export, time-based notifications, cloud sync), **do not build it** during MVP.
 
+**Keep Source-of-Truth Docs & Specs in Sync:** Whenever a user-approved change alters behavior, defaults, shortcuts, UI, data model, or architecture defined in `docs/*`, `ROADMAP_AND_STATUS.md`, or `openspec/specs/*`, **always update those documents and specs in the same change** so they never drift from the implementation.
+
 ---
 
 ## 2. Core Engineering Principles
@@ -25,7 +27,7 @@ If a requested feature is listed under **v2 (Out of Scope)** in `docs/PRD_HEXIS.
   1. `pill` window: Small, frameless, always-on-top edge tab (`WS_EX_TOOLWINDOW`).
   2. `drawer` window: Pre-warmed, fixed-width (`360px` container holding a `340px` card) transparent window whose inner card animates via CSS `transform` and `opacity`.
 - Both windows must set `skipTaskbar: true` and Win32 `WS_EX_TOOLWINDOW` so Hexis never clutters `Alt + Tab` or the Windows taskbar.
-- Opening the drawer (via `Alt + J` or pill click) must immediately focus the window and move keyboard focus to the bottom **Quick-Input Bar**.
+- Opening the drawer (via `Alt + Q` or pill click) must immediately focus the window and move keyboard focus to the bottom **Quick-Input Bar**.
 
 ### B. Data Integrity & Local-First SQLite
 - All journal entries, habits, habit logs, and collections live in local SQLite (`hexis.db`).

@@ -25,7 +25,7 @@ Every screen, popover, and interaction must use the **most basic, functional, li
 - **Interaction:** Click only (no hover-to-open) to prevent accidental triggers while working near screen edges.
 
 ### 2.2 Expanded State (Floating Drawer)
-- Triggered by **clicking the edge pill** or pressing the **global hotkey (`Alt + J`)** from any Windows application.
+- Triggered by **clicking the edge pill** or pressing the **global hotkey (`Alt + Q`)** from any Windows application.
 - Slides out smoothly (`150ms–200ms` cubic-bezier) as a compact `340px`-wide floating card detached slightly (`12px`) from the screen edge.
 - **Instant Capture:** Summoning the drawer automatically focuses the bottom Quick-Input Bar so the user can type and press `Enter` without touching the mouse.
 - **Pin / Unpin Toggle:**
@@ -55,22 +55,20 @@ Hexis supports the complete classic Bullet Journal symbol vocabulary:
 #### Entry Operations (MVP)
 - **Smart Quick-Input Bar (Bottom):**
   - Default input creates a **Task (`•`)**.
-  - Typing `- ` auto-converts to **Note (`—`)**.
-  - Typing `o ` auto-converts to **Event (`○`)**.
-  - Prefixing `* ` or `! ` toggles the **Priority** or **Inspiration** signifier.
-  - Pressing `Enter` commits immediately and keeps focus ready for rapid logging.
+  - Typing `- `, `o `, `* `, or `! ` consumes the prefix into the left symbol indicator (`—`, `○`, `*`, `!`), keeping only clean entry text in the input (`Backspace` on empty input reverts the active type/signifier).
+  - Entry text is capped at `280` characters; pressing `Enter` commits immediately and keeps focus ready for rapid logging.
 - **Multi-Level Nesting:**
   - Arbitrary nesting depth (not limited to 1 level). Any entry type can be nested under another (e.g., `—` Notes or sub-tasks under a `•` Task or `○` Event).
-  - `Tab` indents under the previous sibling; `Shift + Tab` outdents.
-  - Collapsible parent toggle when an item has children.
+  - `Tab` indents under the previous sibling; `Shift + Tab` outdents (preserving row focus).
+  - Collapsible parent toggle when an item has children (`ArrowLeft`/`ArrowRight`, `C`, or chevron click); long entry copy (`>70` chars) collapses to 2 lines with an inline `more`/`less` toggle.
 - **Manual Task Migration (`>`):**
   - Strictly manual (Option A). No automatic carry-over of unfinished tasks.
   - When reviewing a past day (e.g., yesterday), clicking **Migrate (`>`)** marks the original task `>` and creates a linked open `•` Task on Today (or a chosen target date).
   - Clicking **Schedule (`<`)** marks the original task `<` and moves a linked copy to the **Future Log**.
-- **Inline Editing, Reordering & Delete/Undo:**
-  - Click text to edit inline (`Enter` saves, `Esc` cancels).
-  - Drag-and-drop (or `Alt + Up/Down`) to reorder entries within or across nesting levels.
-  - Delete action with a brief, non-intrusive bottom **Undo** toast (`5s` window).
+- **Inline Editing, Keyboard Navigation, Reordering & Delete/Undo:**
+  - `ArrowUp` / `ArrowDown` navigates between entries and the Quick-Input Bar; `Space` toggles task completion; `Shift + ←` / `Shift + →` cycles entry type (`•` ↔ `○` ↔ `—`); `*` / `!` toggles Priority / Inspiration; `Enter` or click text edits inline (`Enter` saves, `Esc` cancels, preserving row focus).
+  - Drag-and-drop (or `Alt + Up/Down`) to reorder entries within siblings.
+  - `Delete` / `Backspace` or trash button removes the entry with a brief, non-intrusive bottom **Undo** toast (`5s` window, `Ctrl + Z`).
 
 ### 3.2 Collections (MVP)
 Compact view switcher in the drawer header (3 tabs/icons):
@@ -89,7 +87,7 @@ Compact view switcher in the drawer header (3 tabs/icons):
 - **Basic Habit Manager:** Minimal inline `+` button / compact popover to create, rename, pick a short icon/emoji, select frequency days, reorder, or archive habits.
 
 ### 3.4 Minimalist Footer
-- Displays compact daily completion metric (e.g., `3/5 tasks · 2/4 habits`) and hotkey hint (`Alt+J`).
+- Displays compact daily completion metric (e.g., `3/5 tasks · 2/4 habits`) and hotkey hint (`Alt+Q`).
 - Quick access icon for minimal **Settings** (edge side, monitor, vertical offset, autostart toggle).
 
 ---
@@ -109,7 +107,7 @@ Do **not** implement these in v1:
 ## 5. Success Criteria (MVP Done Definition)
 
 1. App boots quietly to Windows tray + docked edge pill under 60 MB RAM.
-2. Pressing `Alt + J` from any Windows app opens Hexis in `<200ms` with the cursor live in the quick-input bar.
+2. Pressing `Alt + Q` from any Windows app opens Hexis in `<200ms` with the cursor live in the quick-input bar.
 3. User can log Tasks, Events, Notes, Priority/Inspiration signifiers, nest multiple levels deep, edit inline, drag-reorder, delete/undo, and manually migrate (`>`) or schedule (`<`) items.
 4. User can manage daily and custom-frequency habits and toggle them per date with accurate streak calculation.
 5. All data persists reliably across restarts in local SQLite.

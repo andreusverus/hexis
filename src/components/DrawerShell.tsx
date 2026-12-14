@@ -15,6 +15,7 @@ interface PlacementPayload {
 }
 
 interface DrawerShellProps {
+  headerCenter?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
 }
@@ -23,7 +24,7 @@ function invokeQuietly(command: string, args?: Record<string, unknown>) {
   void invoke(command, args).catch(() => undefined);
 }
 
-export function DrawerShell({ children, footer }: DrawerShellProps) {
+export function DrawerShell({ headerCenter, children, footer }: DrawerShellProps) {
   const [edge, setEdge] = useState<EdgeSide>("right");
   const [pinned, setPinned] = useState(false);
   const [cardVisible, setCardVisible] = useState(false);
@@ -105,7 +106,7 @@ export function DrawerShell({ children, footer }: DrawerShellProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && (cardVisible || closing)) {
+      if (event.key === "Escape" && !event.defaultPrevented && (cardVisible || closing)) {
         invokeQuietly("close_drawer");
       }
     };
@@ -129,7 +130,11 @@ export function DrawerShell({ children, footer }: DrawerShellProps) {
   const isRight = edge === "right";
 
   return (
-    <div className={`flex h-full w-full p-3 ${isRight ? "justify-end" : "justify-start"}`}>
+    <div
+      className={`flex h-full w-full p-3 ${isRight ? "justify-end" : "justify-start"} ${
+        cardVisible || closing ? "pointer-events-auto" : "pointer-events-none"
+      }`}
+    >
       <main
         onTransitionEnd={handleTransitionEnd}
         style={{
@@ -141,10 +146,11 @@ export function DrawerShell({ children, footer }: DrawerShellProps) {
         }}
         className="flex h-full w-[340px] flex-col overflow-hidden rounded-[12px] border border-border-subtle bg-bg-base text-text-primary shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
       >
-        <header className="flex h-[44px] items-center justify-between border-b border-border-subtle px-3">
-          <span className="font-mono text-[11px] tracking-wide uppercase text-text-primary">
+        <header className="flex h-[44px] shrink-0 items-center justify-between border-b border-border-subtle px-3">
+          <span className="font-mono text-[11px] tracking-wide uppercase text-text-muted">
             HEXIS
           </span>
+          {headerCenter}
           <span className="flex items-center gap-1">
             <button
               type="button"
@@ -167,14 +173,14 @@ export function DrawerShell({ children, footer }: DrawerShellProps) {
             </button>
           </span>
         </header>
-        <section className="flex flex-1 flex-col overflow-hidden px-3">
+        <section className="relative flex flex-1 flex-col overflow-hidden">
           {children ?? (
-            <div className="flex flex-1 items-center justify-center text-text-muted">
+            <div className="flex flex-1 items-center justify-center px-3 text-text-muted">
               <span className="font-mono text-[11px]">Ready</span>
             </div>
           )}
         </section>
-        <footer className="flex h-[28px] items-center justify-between border-t border-border-subtle bg-bg-base px-3 font-mono text-[10px] text-text-muted">
+        <footer className="flex h-[28px] shrink-0 items-center justify-between border-t border-border-subtle bg-bg-base px-3 font-mono text-[10px] text-text-muted">
           {footer ?? (
             <>
               <span>0/0 tasks · 0/0 habits</span>

@@ -59,6 +59,31 @@ describe("runMigrations", () => {
     const applied = await db.select("SELECT * FROM schema_migrations");
     expect(applied).toHaveLength(0);
   });
+
+  it("migrates v1 signifiers into v2 entry_type while preserving parent_id links", async () => {
+    const { db } = openMemoryDb();
+    await runMigrations(db, [MIGRATIONS[0]]);
+    await db.execute(
+      `INSERT INTO entries (id, log_date, entry_type, is_priority, is_inspiration, content)
+       VALUES ('p1', '2026-12-14', 'task', 1, 0, 'prio'),
+              ('i1', '2026-12-14', 'note', 0, 1, 'idea')`,
+    );
+    await db.execute(
+      `INSERT INTO entries (id, log_date, parent_id, entry_type, is_priority, is_inspiration, content)
+       VALUES ('c1', '2026-12-14', 'p1', 'task', 0, 0, 'child')`,
+    );
+
+    await runMigrations(db, MIGRATIONS);
+
+    const rows = await db.select<{ id: string; entry_type: string; parent_id: string | null }>(
+      "SELECT id, entry_type, parent_id FROM entries ORDER BY id",
+    );
+    expect(rows).toEqual([
+      { id: "c1", entry_type: "task", parent_id: "p1" },
+      { id: "i1", entry_type: "inspiration", parent_id: null },
+      { id: "p1", entry_type: "priority", parent_id: null },
+    ]);
+  });
 });
 
 describe("createDbClient transactions", () => {

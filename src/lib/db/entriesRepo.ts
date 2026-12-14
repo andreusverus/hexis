@@ -7,8 +7,6 @@ export interface NewEntry {
   log_date: string | null;
   parent_id?: string | null;
   entry_type?: EntryType;
-  is_priority?: 0 | 1;
-  is_inspiration?: 0 | 1;
   content: string;
 }
 
@@ -16,17 +14,15 @@ export interface EntryPatch {
   content?: string;
   entry_type?: EntryType;
   status?: "open" | "done";
-  is_priority?: 0 | 1;
-  is_inspiration?: 0 | 1;
   is_collapsed?: 0 | 1;
 }
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
-const PATCH_COLUMNS = ["content", "entry_type", "is_priority", "is_inspiration", "is_collapsed"] as const;
+const PATCH_COLUMNS = ["content", "entry_type", "is_collapsed"] as const;
 
 const COLUMNS = [
   "id", "collection", "log_date", "parent_id", "sort_order", "entry_type", "status",
-  "is_priority", "is_inspiration", "is_collapsed", "content", "origin_entry_id",
+  "is_collapsed", "content", "origin_entry_id",
   "migrated_to_id", "created_at", "updated_at", "completed_at",
 ] as const;
 
@@ -93,11 +89,11 @@ export function createEntriesRepo(db: DbClient) {
     const id = crypto.randomUUID();
     await q.execute(
       `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type, status,
-                            is_priority, is_inspiration, content, origin_entry_id)
-       VALUES (?, ?, ?, NULL, ?, ?, 'open', ?, ?, ?, ?)`,
+                            content, origin_entry_id)
+       VALUES (?, ?, ?, NULL, ?, ?, 'open', ?, ?)`,
       [
         id, collection, log_date, await nextRootOrder(q, collection, log_date), source.entry_type,
-        source.is_priority, source.is_inspiration, source.content, source.id,
+        source.content, source.id,
       ],
     );
     return must(id, q);
@@ -132,12 +128,11 @@ export function createEntriesRepo(db: DbClient) {
       const id = crypto.randomUUID();
       const group = await siblings(db, parent_id, collection, input.log_date);
       await db.execute(
-        `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type,
-                              is_priority, is_inspiration, content)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type, content)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
           id, collection, input.log_date, parent_id, appendOrder(group.map((g) => g.sort_order)),
-          input.entry_type ?? "task", input.is_priority ?? 0, input.is_inspiration ?? 0, input.content,
+          input.entry_type ?? "task", input.content,
         ],
       );
       return must(id, db);
@@ -247,10 +242,12 @@ export function createEntriesRepo(db: DbClient) {
       });
     },
 
-    /** Manual `>`: copy an open task to `targetDate` as a flat item and mark the source migrated. */
+    /** Manual `>`: copy an open task/priority to `targetDate` as a flat item and mark the source migrated. */
     migrate(id: string, targetDate: string): Promise<Entry> {
       return carryOver(id, "migrated", "daily", targetDate, (e) =>
-        e.entry_type !== "task" || e.status !== "open" ? "Only open tasks can be migrated" : null,
+        (e.entry_type !== "task" && e.entry_type !== "priority") || e.status !== "open"
+          ? "Only open tasks can be migrated"
+          : null,
       );
     },
 
@@ -261,11 +258,11 @@ export function createEntriesRepo(db: DbClient) {
       );
     },
 
-    /** Done/total of tasks on a daily date (drives the pill progress). */
+    /** Done/total of tasks (and priorities) on a daily date (drives the pill progress). */
     async taskStats(date: string): Promise<{ done: number; total: number }> {
       const rows = await db.select<{ done: number | null; total: number }>(
         `SELECT SUM(status = 'done') AS done, COUNT(*) AS total FROM entries
-         WHERE collection = 'daily' AND log_date = ? AND entry_type = 'task'
+         WHERE collection = 'daily' AND log_date = ? AND entry_type IN ('task', 'priority')
            AND status IN ('open', 'done')`,
         [date],
       );

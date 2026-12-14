@@ -18,6 +18,7 @@ pub struct DrawerState {
     pub is_pinned: bool,
     pub placement: PlacementConfig,
     opened_at: Option<Instant>,
+    pub prev_foreground_hwnd: Option<isize>,
 }
 
 impl Default for DrawerState {
@@ -28,6 +29,7 @@ impl Default for DrawerState {
             is_pinned: false,
             placement: PlacementConfig::default(),
             opened_at: None,
+            prev_foreground_hwnd: None,
         }
     }
 }
@@ -113,20 +115,30 @@ pub fn apply_placement(app: &AppHandle, state: &AppState) -> Result<(), String> 
         } else {
             compute_pill_rect(&work, &placement, scale)
         };
-        window
-            .set_size(tauri::PhysicalSize { width: rect.width as u32, height: rect.height as u32 })
-            .map_err(|e| e.to_string())?;
-        window
-            .set_position(tauri::PhysicalPosition { x: rect.x, y: rect.y })
-            .map_err(|e| e.to_string())?;
+        let target_size =
+            tauri::PhysicalSize { width: rect.width as u32, height: rect.height as u32 };
+        let target_pos = tauri::PhysicalPosition { x: rect.x, y: rect.y };
+        if window.outer_size().ok() != Some(target_size) {
+            window.set_size(target_size).map_err(|e| e.to_string())?;
+        }
+        if window.outer_position().ok() != Some(target_pos) {
+            window.set_position(target_pos).map_err(|e| e.to_string())?;
+        }
     }
     let _ = app.emit("placement:updated", placement);
     Ok(())
 }
 
 pub fn open_drawer_inner(app: &AppHandle, state: &AppState) -> Result<(), String> {
+    let drawer_hwnd = app
+        .get_webview_window("drawer")
+        .and_then(|w| w.hwnd().ok().map(|h| h.0 as isize));
+    let fg_hwnd = crate::win32::current_foreground_hwnd().filter(|&h| Some(h) != drawer_hwnd);
     let payload = {
         let mut s = lock(state)?;
+        if !s.is_open {
+            s.prev_foreground_hwnd = fg_hwnd;
+        }
         s.open();
         DrawerOpenPayload { edge: s.placement.edge, is_pinned: s.is_pinned }
     };
@@ -135,6 +147,7 @@ pub fn open_drawer_inner(app: &AppHandle, state: &AppState) -> Result<(), String
         let _ = pill.hide();
     }
     if let Some(drawer) = app.get_webview_window("drawer") {
+        let _ = drawer.set_ignore_cursor_events(false);
         drawer.show().map_err(|e| e.to_string())?;
         let _ = drawer.set_focus();
         let _ = drawer.emit("drawer:open", payload);
@@ -153,11 +166,21 @@ pub fn close_drawer_inner(app: &AppHandle, state: &AppState) -> Result<(), Strin
 }
 
 pub fn hide_drawer_inner(app: &AppHandle, state: &AppState) -> Result<(), String> {
-    if !lock(state)?.hide() {
-        return Ok(());
-    }
+    let prev_hwnd = {
+        let mut s = lock(state)?;
+        if !s.hide() {
+            return Ok(());
+        }
+        s.prev_foreground_hwnd.take()
+    };
     if let Some(drawer) = app.get_webview_window("drawer") {
-        let _ = drawer.hide();
+        let _ = drawer.set_ignore_cursor_events(true);
+        let drawer_hwnd = drawer.hwnd().ok().map(|h| h.0 as isize);
+        if let Some(prev) = prev_hwnd {
+            if crate::win32::current_foreground_hwnd() == drawer_hwnd {
+                crate::win32::restore_foreground_hwnd(prev);
+            }
+        }
     }
     apply_placement(app, state)?;
     if let Some(pill) = app.get_webview_window("pill") {

@@ -31,7 +31,7 @@ pub fn run() {
                     if event.state() == ShortcutState::Pressed {
                         let state = app.state::<AppState>();
                         if let Err(e) = commands::toggle_drawer_inner(app, &state) {
-                            eprintln!("Alt+J toggle failed: {e}");
+                            eprintln!("Alt+Q toggle failed: {e}");
                         }
                     }
                 })
@@ -47,9 +47,11 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
 
-            #[cfg(target_os = "windows")]
             for label in ["pill", "drawer"] {
                 if let Some(window) = app.get_webview_window(label) {
+                    let _ = window.set_shadow(false);
+                    let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+                    #[cfg(target_os = "windows")]
                     match window.hwnd() {
                         Ok(hwnd) => win32::apply_tool_window_style(hwnd.0 as isize),
                         Err(e) => eprintln!("Failed to get HWND for {label}: {e}"),
@@ -65,6 +67,8 @@ pub fn run() {
             }
 
             if let Some(drawer) = app.get_webview_window("drawer") {
+                let _ = drawer.set_ignore_cursor_events(true);
+                let _ = drawer.show();
                 let blur_handle = handle.clone();
                 drawer.on_window_event(move |event| {
                     if let WindowEvent::Focused(false) = event {
@@ -85,13 +89,13 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 use tauri_plugin_global_shortcut::GlobalShortcutExt;
-                if let Err(e) = handle.global_shortcut().register("Alt+J") {
-                    eprintln!("Failed to register Alt+J: {e}");
+                if let Err(e) = handle.global_shortcut().register("Alt+Q") {
+                    eprintln!("Failed to register Alt+Q: {e}");
                 }
             }
 
             let open_item =
-                MenuItemBuilder::with_id("open", "Open Hexis (Alt+J)").build(app)?;
+                MenuItemBuilder::with_id("open", "Open Hexis (Alt+Q)").build(app)?;
             let reset_item =
                 MenuItemBuilder::with_id("reset", "Reset Position").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;

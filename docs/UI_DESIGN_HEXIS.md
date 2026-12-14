@@ -33,7 +33,7 @@ Define these exact tokens in `src/styles/tokens.css`:
 ## 3. Typography
 
 - **UI & Entry Copy:** `Inter`, system-ui, sans-serif (`13px` entry text, `1.45` line-height, regular `400` weight).
-- **Monospace Metadata & Symbols:** `JetBrains Mono`, monospace (`11px` date header `MON · DEC 14`, `11px` progress counters `3/5`, `10px` shortcut hints `Alt+J`, and crisp bullet signifiers `• ○ — × > < * !`).
+- **Monospace Metadata & Symbols:** `JetBrains Mono`, monospace (`11px` date header `MON · DEC 14`, `11px` progress counters `3/5`, `10px` shortcut hints `Alt+Q`, and crisp bullet signifiers `• ○ — × > < * !`).
 
 ---
 
@@ -69,15 +69,15 @@ Define these exact tokens in `src/styles/tokens.css`:
    - **Row anatomy:**
      - Optional signifier badge (`*` in `#E8E2D5` or `!` in `#2E7CF6`) before the bullet.
      - Clickable bullet symbol (`•`, `○`, `—`, `×`, `>`, `<`) in fixed-width `18px` monospace slot.
-     - Entry text (click to edit inline).
-     - Hover-only micro-actions on the right (`14px` muted icons): Migrate `>`, Schedule `<`, Priority `*`, Inspiration `!`, Delete `×`. Hidden until row hover/focus to keep the list spotless.
+     - Entry text (`280`-char max; click or `Enter` to edit inline with crisp `1px` `#2E7CF6` underline; entries `>70` chars clamp to 2 lines with an inline `more`/`less` toggle).
+     - Hover-only micro-actions on the right (`14px` muted icons): Migrate `>`, Schedule `<`, Delete. Hidden until row hover/focus (and hidden during inline edit) to keep the list spotless.
 4. **Smart Quick-Input Bar (`44px` height, top hairline border, `#1C1E22` bg):**
-   - Left indicator showing live detected symbol (`•`, `○`, or `—`) as the user types prefixes (`- `, `o `, `* `, `! `).
-   - Borderless text input (`13px`, `#E8E2D5`, placeholder `Add task... (- note, o event)` in `#8E8A82`).
+   - Left indicator showing active signifiers (`*`, `!`) and type symbol (`•`, `○`, `—`) as prefixes (`- `, `o `, `* `, `! `) are consumed from the input (`Backspace` on empty reverts).
+   - Borderless text input (`13px`, `#E8E2D5`, `280`-char max with compact `len/280` counter at `200+` chars, placeholder `Add task... (- note, o event)` in `#8E8A82`).
    - Focused state shows a crisp `1px` top border highlight in `#2E7CF6`.
 5. **Minimalist Footer (`28px` height, `#141517`):**
    - Left: `3/5 tasks · 2/4 habits` (`JetBrains Mono 10px`, `#8E8A82`).
-   - Right: `Alt+J` hint + tiny gear icon for inline Settings panel.
+   - Right: `Alt+Q` hint + tiny gear icon for inline Settings panel.
 
 ---
 
@@ -85,9 +85,17 @@ Define these exact tokens in `src/styles/tokens.css`:
 
 | Key | Context | Action |
 | :--- | :--- | :--- |
-| `Alt + J` | Global (Windows) | Toggle Hexis drawer open/closed; auto-focus Quick-Input on open. |
+| `Alt + Q` | Global (Windows) | Toggle Hexis drawer open/closed; auto-focus Quick-Input on open. |
 | `Esc` | Drawer open | Cancel inline edit → or close inline panel → or collapse drawer (if unpinned). |
+| `/` | Drawer open (not typing) | Focus Quick-Input Bar. |
 | `Enter` | Quick-Input | Add bullet entry immediately. |
-| `Tab` / `Shift+Tab` | Editing / focused row | Indent (nest deeper) / Outdent entry. |
+| `↑` / `↓` | Quick-Input / Row | Move focus between entries and Quick-Input Bar. |
+| `Space` | Focused row | Toggle task/priority completion (`•`/`*` ↔ `×`). |
+| `Shift + ←` / `Shift + →` | Focused open row | Cycle entry type (`•` Task ↔ `*` Priority ↔ `!` Inspiration ↔ `○` Event ↔ `—` Note). |
+| `*` / `!` | Focused row | Toggle between Priority (`*`) / Inspiration (`!`) and Task (`•`). |
+| `Enter` | Focused row | Start inline editing. |
+| `←` / `→` / `C` | Focused parent row | Collapse / expand (or toggle) nested children. |
+| `Tab` / `Shift+Tab` | Focused row | Indent (nest deeper) / Outdent entry. |
 | `Alt + ↑` / `Alt + ↓` | Focused row | Reorder entry up/down among siblings. |
+| `Delete` / `Backspace` | Focused row | Delete entry (with 5s Undo toast). |
 | `Ctrl + Z` | After delete | Undo last deletion (within toast window). |

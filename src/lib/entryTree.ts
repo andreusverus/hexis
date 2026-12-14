@@ -3,8 +3,16 @@ import type { Entry, EntryNode } from "../types/models";
 const STEP = 1000;
 const MIN_GAP = 0.0001;
 
-export function compareEntries(a: { sort_order: number; created_at: string }, b: { sort_order: number; created_at: string }): number {
-  return a.sort_order - b.sort_order || (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);
+function isPinnedPriority(e: { entry_type?: string; status?: string }): boolean {
+  return e.entry_type === "priority" && e.status === "open";
+}
+
+export function compareEntries(
+  a: { sort_order: number; created_at: string; entry_type?: string; status?: string },
+  b: { sort_order: number; created_at: string; entry_type?: string; status?: string },
+): number {
+  const pinDiff = Number(isPinnedPriority(b)) - Number(isPinnedPriority(a));
+  return pinDiff || a.sort_order - b.sort_order || (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);
 }
 
 /** Assemble flat rows into a tree in O(n log n). Missing parents become roots. */

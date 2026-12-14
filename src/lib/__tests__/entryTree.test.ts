@@ -8,7 +8,13 @@ import {
   rebalancedOrders,
 } from "../entryTree";
 
-function entry(id: string, parent_id: string | null, sort_order: number, created_at = "2026-12-14T00:00:00Z"): Entry {
+function entry(
+  id: string,
+  parent_id: string | null,
+  sort_order: number,
+  created_at = "2026-12-14T00:00:00Z",
+  overrides: Partial<Entry> = {},
+): Entry {
   return {
     id,
     collection: "daily",
@@ -17,8 +23,6 @@ function entry(id: string, parent_id: string | null, sort_order: number, created
     sort_order,
     entry_type: "task",
     status: "open",
-    is_priority: 0,
-    is_inspiration: 0,
     is_collapsed: 0,
     content: id,
     origin_entry_id: null,
@@ -26,6 +30,7 @@ function entry(id: string, parent_id: string | null, sort_order: number, created
     created_at,
     updated_at: created_at,
     completed_at: null,
+    ...overrides,
   };
 }
 
@@ -60,6 +65,16 @@ describe("buildEntryTree", () => {
     const rows = [entry("a", null, 1000)];
     buildEntryTree(rows);
     expect("children" in rows[0]).toBe(false);
+  });
+
+  it("pins open priority tasks to the top and unpins done priority tasks", () => {
+    const tree = buildEntryTree([
+      entry("t1", null, 1000),
+      entry("p_done", null, 2000, "2026-12-14T00:00:00Z", { entry_type: "priority", status: "done" }),
+      entry("p_open", null, 3000, "2026-12-14T00:00:00Z", { entry_type: "priority", status: "open" }),
+      entry("t2", null, 4000),
+    ]);
+    expect(tree.map((n) => n.id)).toEqual(["p_open", "t1", "p_done", "t2"]);
   });
 });
 

@@ -38,8 +38,8 @@ describe("create / get / update", () => {
     const done = await repo.update(a.id, { status: "done" });
     expect(done.status).toBe("done");
     expect(done.completed_at).not.toBeNull();
-    const reopened = await repo.update(a.id, { status: "open", content: "a2", is_priority: 1 });
-    expect(reopened).toMatchObject({ completed_at: null, content: "a2", is_priority: 1 });
+    const reopened = await repo.update(a.id, { status: "open", content: "a2", entry_type: "priority" });
+    expect(reopened).toMatchObject({ completed_at: null, content: "a2", entry_type: "priority" });
   });
 
   it("update with empty patch returns the entry unchanged", async () => {
@@ -146,11 +146,11 @@ describe("indent / outdent", () => {
 
 describe("migrate (>) and schedule (<)", () => {
   it("migrates an open task flat to the target date and marks the source", async () => {
-    const src = await repo.create({ log_date: D, content: "task", is_priority: 1 });
+    const src = await repo.create({ log_date: D, content: "task", entry_type: "priority" });
     const out = await repo.migrate(src.id, "2026-12-15");
     expect(out).toMatchObject({
       collection: "daily", log_date: "2026-12-15", parent_id: null, status: "open",
-      origin_entry_id: src.id, content: "task", is_priority: 1, sort_order: 1000,
+      origin_entry_id: src.id, content: "task", entry_type: "priority", sort_order: 1000,
     });
     expect(await repo.get(src.id)).toMatchObject({ status: "migrated", migrated_to_id: out.id });
   });
@@ -263,13 +263,18 @@ describe("taskStats", () => {
     const d2 = await add("done2");
     const d3 = await add("done3");
     const mig = await add("mig");
+    const pOpen = await repo.create({ log_date: D, content: "prioOpen", entry_type: "priority" });
+    const pDone = await repo.create({ log_date: D, content: "prioDone", entry_type: "priority" });
     await repo.create({ log_date: D, content: "note", entry_type: "note" });
     await repo.create({ log_date: D, content: "event", entry_type: "event" });
+    await repo.create({ log_date: D, content: "idea", entry_type: "inspiration" });
     await repo.update(d1.id, { status: "done" });
     await repo.update(d2.id, { status: "done" });
     await repo.update(d3.id, { status: "done" });
+    await repo.update(pDone.id, { status: "done" });
     await repo.migrate(mig.id, "2026-12-15");
-    expect(await repo.taskStats(D)).toEqual({ done: 3, total: 4 });
+    expect(pOpen.entry_type).toBe("priority");
+    expect(await repo.taskStats(D)).toEqual({ done: 4, total: 6 });
     expect(await repo.taskStats("2026-12-15")).toEqual({ done: 0, total: 1 });
   });
 

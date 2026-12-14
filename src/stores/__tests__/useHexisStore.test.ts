@@ -60,16 +60,16 @@ describe("addEntry", () => {
   it("parses prefixes and updates the tree and stats", async () => {
     await s().addEntry("* Buy milk");
     await s().addEntry("o Standup");
-    expect(s().tree.map((n) => [n.content, n.entry_type, n.is_priority])).toEqual([
-      ["Buy milk", "task", 1],
-      ["Standup", "event", 0],
+    expect(s().tree.map((n) => [n.content, n.entry_type])).toEqual([
+      ["Buy milk", "priority"],
+      ["Standup", "event"],
     ]);
     expect(last()).toEqual({ done: 0, total: 1 });
   });
 
   it("ignores empty input without emitting", async () => {
     const before = emitted.length;
-    await s().addEntry("  * -  ");
+    await s().addEntry("  *  ");
     expect(s().tree).toEqual([]);
     expect(emitted.length).toBe(before);
   });
@@ -154,6 +154,33 @@ describe("nesting, migration", () => {
     expect(last()).toEqual({ done: 0, total: 0 });
     await s().shiftDate(1);
     expect(s().tree.map((n) => n.content)).toEqual(["later"]);
+  });
+
+  it("clamps addEntry and editContent to MAX_ENTRY_CONTENT_LENGTH", async () => {
+    const longText = "x".repeat(320);
+    await s().addEntry(`* ${longText}`);
+    expect(s().tree[0].content).toHaveLength(280);
+    await s().editContent(s().tree[0].id, "y".repeat(320));
+    expect(s().tree[0].content).toHaveLength(280);
+  });
+
+  it("cycles entry type and toggles priority/inspiration types", async () => {
+    await s().addEntry("item");
+    const id = s().tree[0].id;
+    await s().cycleEntryType(id, 1);
+    expect(s().tree[0].entry_type).toBe("priority");
+    await s().cycleEntryType(id, 1);
+    expect(s().tree[0].entry_type).toBe("inspiration");
+    await s().cycleEntryType(id, 1);
+    expect(s().tree[0].entry_type).toBe("event");
+    await s().cycleEntryType(id, -1);
+    expect(s().tree[0].entry_type).toBe("inspiration");
+    await s().toggleEntryType(id, "priority");
+    expect(s().tree[0].entry_type).toBe("priority");
+    await s().toggleEntryType(id, "priority");
+    expect(s().tree[0].entry_type).toBe("task");
+    await s().toggleEntryType(id, "inspiration");
+    expect(s().tree[0].entry_type).toBe("inspiration");
   });
 });
 

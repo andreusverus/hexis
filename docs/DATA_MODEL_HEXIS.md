@@ -31,12 +31,10 @@ CREATE TABLE IF NOT EXISTS entries (
   sort_order        REAL NOT NULL DEFAULT 1000.0,  -- Fractional index for O(1) drag/drop & nesting reorder
 
   entry_type        TEXT NOT NULL DEFAULT 'task'
-                    CHECK (entry_type IN ('task', 'event', 'note')),
+                    CHECK (entry_type IN ('task', 'priority', 'inspiration', 'event', 'note')),
   status            TEXT NOT NULL DEFAULT 'open'
                     CHECK (status IN ('open', 'done', 'migrated', 'scheduled')),
 
-  is_priority       INTEGER NOT NULL DEFAULT 0 CHECK (is_priority IN (0, 1)),     -- * Priority signifier
-  is_inspiration    INTEGER NOT NULL DEFAULT 0 CHECK (is_inspiration IN (0, 1)),  -- ! Inspiration signifier
   is_collapsed      INTEGER NOT NULL DEFAULT 0 CHECK (is_collapsed IN (0, 1)),    -- Collapse nested children
 
   content           TEXT NOT NULL,
@@ -169,7 +167,7 @@ Identical pattern to Migration, except the new entry sets `collection = 'future'
 
 ```ts
 export type CollectionType = 'daily' | 'inbox' | 'future';
-export type EntryType = 'task' | 'event' | 'note';
+export type EntryType = 'task' | 'priority' | 'inspiration' | 'event' | 'note';
 export type EntryStatus = 'open' | 'done' | 'migrated' | 'scheduled';
 
 export interface Entry {
@@ -180,8 +178,6 @@ export interface Entry {
   sort_order: number;
   entry_type: EntryType;
   status: EntryStatus;
-  is_priority: 0 | 1;            // *
-  is_inspiration: 0 | 1;         // !
   is_collapsed: 0 | 1;
   content: string;
   origin_entry_id: string | null;
@@ -214,7 +210,7 @@ export interface PlacementSettings {
   edge: 'right' | 'left';
   monitorIndex: number;
   offsetYPercent: number;        // 0..100 (default 50 = vertically centered)
-  shortcut: string;              // default 'Alt+J'
+  shortcut: string;              // default 'Alt+Q'
   autostart: boolean;
 }
 ```

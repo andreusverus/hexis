@@ -7,4 +7,5 @@ context: |
   - docs/TECH_STACK_AND_ARCHITECTURE.md — Two-window (pill + drawer) architecture, Win32 WS_EX_TOOLWINDOW & rcWork positioning, IPC events.
   - docs/DATA_MODEL_HEXIS.md — SQLite DDL (WAL + FK), 7-bit weekday bitmask habits, nesting & fractional sort_order, atomic transactions.
   - docs/UI_DESIGN_HEXIS.md — Strict anti-slop minimalist UI and 60-30-10 Charcoal (#141517) / Sand (#E8E2D5) / Electric Blue (#2E7CF6) palette.
+  Always keep docs/*, ROADMAP_AND_STATUS.md, and openspec/specs/* in sync whenever user-approved behavior, shortcuts, UI, or architecture changes.
   Default agent modes (always on unless user disables): Ponytail (`full`, smallest complete change) + Caveman (terse chat replies; keep code/docs/specs in normal clean prose).

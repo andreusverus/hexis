@@ -1,5 +1,5 @@
 export type CollectionType = "daily" | "inbox" | "future";
-export type EntryType = "task" | "event" | "note";
+export type EntryType = "task" | "priority" | "inspiration" | "event" | "note";
 export type EntryStatus = "open" | "done" | "migrated" | "scheduled";
 
 export interface Entry {
@@ -10,8 +10,6 @@ export interface Entry {
   sort_order: number;
   entry_type: EntryType;
   status: EntryStatus;
-  is_priority: 0 | 1; // *
-  is_inspiration: 0 | 1; // !
   is_collapsed: 0 | 1;
   content: string;
   origin_entry_id: string | null;
@@ -44,6 +42,6 @@ export interface PlacementSettings {
   edge: "right" | "left";
   monitorIndex: number;
   offsetYPercent: number; // 0..100 (default 50 = vertically centered)
-  shortcut: string; // default 'Alt+J'
+  shortcut: string; // default 'Alt+Q'
   autostart: boolean;
 }

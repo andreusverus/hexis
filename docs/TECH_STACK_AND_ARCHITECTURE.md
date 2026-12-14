@@ -14,7 +14,7 @@
 | **State Management** | **Zustand** | Minimal boilerplate for syncing active date, collection view, drawer open/pin state, and optimistic UI updates. |
 | **Local Database** | **SQLite** via `tauri-plugin-sql` (sqlite) | Local-first relational persistence for nested entries, migrations, and habit logs. |
 | **App Preferences** | `tauri-plugin-store` | Lightweight JSON key-value store for window placement, edge side, pin preference, and hotkey. |
-| **OS Integration** | `tauri-plugin-global-shortcut`, `tauri-plugin-autostart`, Tauri Tray API, `windows` Rust crate | System-wide `Alt + J`, launch on boot, tray menu, and Win32 `WS_EX_TOOLWINDOW` + multi-monitor work area math. |
+| **OS Integration** | `tauri-plugin-global-shortcut`, `tauri-plugin-autostart`, Tauri Tray API, `windows` Rust crate | System-wide `Alt + Q`, launch on boot, tray menu, and Win32 `WS_EX_TOOLWINDOW` + multi-monitor work area math. |
 | **Package Manager** | **pnpm** | Fast, disk-efficient dependency management. |
 
 ---
@@ -32,14 +32,16 @@ Animating a transparent WebView2 window's width on Windows via `SetWindowPos` ca
 - **Dimensions:** Fixed `364px` wide × `min(720px, workAreaHeight - 24px)` tall (`transparent: true`, `decorations: false`, `alwaysOnTop: true`, `skipTaskbar: true`, `visible: false` on startup).
 - **Layout:** Contains a `340px` floating card with `12px` margin from the screen edge so subtle borders/shadows never clip.
 - **Animation:**
-  - When `open_drawer` is invoked: Rust positions the window on the target monitor edge, shows & focuses it, emits `drawer:open`, and CSS slides the card in (`translateX(100%)` → `translateX(0)` over `180ms cubic-bezier(0.16, 1, 0.3, 1)`).
-  - When closing: Rust emits `drawer:close`, CSS slides out (`150ms`), and after transition completes, frontend calls `hide_drawer` so the window hides cleanly and releases focus to the previous app.
+  - When `open_drawer` is invoked: Rust captures the previous foreground HWND, positions the window only if bounds changed, disables click-through (`set_ignore_cursor_events(false)`), focuses `drawer`, emits `drawer:open`, and CSS slides the card in (`translateX(100%)` → `translateX(0)` over `180ms cubic-bezier(0.16, 1, 0.3, 1)`).
+  - When closing: Rust emits `drawer:close`, CSS slides out (`150ms`), and after transition completes, frontend calls `hide_drawer` which keeps the WebView2 surface warm (`set_ignore_cursor_events(true)` instead of `ShowWindow(SW_HIDE)` to avoid white-flash repaints) and restores focus to the previous foreground app if `drawer` still holds focus.
 - **Auto-Collapse on Blur:** Listen to `tauri::WindowEvent::Focused(false)` on the `drawer` window. If `is_pinned == false`, trigger close automatically.
 
 ### Win32 Interop (`src-tauri/src/win32.rs`)
 Use the official `windows` crate on `#[cfg(target_os = "windows")]` to:
 1. Apply `WS_EX_TOOLWINDOW` (and strip `WS_EX_APPWINDOW`) on both `pill` and `drawer` HWNDs so neither appears in `Alt + Tab` or Task View.
-2. Query the exact monitor **work area** (`MonitorFromPoint` / `GetMonitorInfoW` → `rcWork`) so the drawer respects the Windows taskbar height and DPI scaling across multi-monitor setups.
+2. Disable Windows 11 DWM rounded corners and 1px frame border (`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_DONOTROUND`, `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`, paired with `shadow: false` and transparent WebView2 `Color(0, 0, 0, 0)`).
+3. Query the exact monitor **work area** (`MonitorFromPoint` / `GetMonitorInfoW` → `rcWork`) so the drawer respects the Windows taskbar height and DPI scaling across multi-monitor setups.
+4. Capture and restore the previous foreground HWND (`GetForegroundWindow` / `SetForegroundWindow`) when closing via keyboard or button.
 
 ---
 
@@ -48,7 +50,7 @@ Use the official `windows` crate on `#[cfg(target_os = "windows")]` to:
 ### Rust Commands (`src-tauri/src/commands.rs`)
 - `open_drawer()` — Hides `pill`, shows & focuses `drawer`, emits `drawer:open`.
 - `close_drawer()` — Emits `drawer:close`; once hidden, shows `pill`.
-- `toggle_drawer()` — Bound to global shortcut `Alt + J`.
+- `toggle_drawer()` — Bound to global shortcut `Alt + Q`.
 - `set_pinned(pinned: bool)` — Updates Rust-side atomic pin state used by blur listener.
 - `update_placement(config: PlacementConfig)` — Repositions `pill` and `drawer` on chosen monitor (`left`/`right`, `offset_y_percent`).
 - `get_monitors()` — Returns available displays for the Settings selector.
@@ -119,4 +121,4 @@ hexis/
 
 - **Bundle Diet:** Keep Vite chunks small; no moment.js (use native `Intl.DateTimeFormat` + tiny pure date helpers), no heavy animation libraries (use CSS transitions).
 - **Database Indexes:** Index `(collection, log_date, parent_id, sort_order)` on `entries` and `(habit_id, log_date)` on `habit_logs` so date navigation feels instantaneous (<5ms).
-- **Tray Icon:** Always provide a system tray icon with `Open Hexis (Alt+J)`, `Reset Position`, and `Quit` so the user can recover if a monitor is disconnected.
+- **Tray Icon:** Always provide a system tray icon with `Open Hexis (Alt+Q)`, `Reset Position`, and `Quit` so the user can recover if a monitor is disconnected.

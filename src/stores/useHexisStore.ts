@@ -5,7 +5,7 @@ import { openTauriDb } from "../lib/db/client";
 import { createEntriesRepo, type EntriesRepo } from "../lib/db/entriesRepo";
 import { createHabitsRepo, type HabitsRepo } from "../lib/db/habitsRepo";
 import { runMigrations } from "../lib/db/migrations";
-import { parseQuickInput } from "../lib/parser";
+import { MAX_ENTRY_CONTENT_LENGTH, parseQuickInput } from "../lib/parser";
 import type { CollectionType, Entry, EntryNode, HabitWithStatus } from "../types/models";
 
 export interface StatsPayload {
@@ -38,6 +38,8 @@ export interface HexisState {
   addEntry(input: string, parentId?: string | null): Promise<void>;
   toggleDone(id: string): Promise<void>;
   editContent(id: string, content: string): Promise<void>;
+  cycleEntryType(id: string, dir: 1 | -1): Promise<void>;
+  toggleEntryType(id: string, target: "priority" | "inspiration"): Promise<void>;
   setCollapsed(id: string, collapsed: boolean): Promise<void>;
   deleteEntry(id: string): Promise<void>;
   undoDelete(): Promise<void>;
@@ -119,10 +121,17 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
 
       async addEntry(input, parentId = null) {
         const parsed = parseQuickInput(input);
-        if (!parsed.content) return;
+        const content = parsed.content.slice(0, MAX_ENTRY_CONTENT_LENGTH);
+        if (!content) return;
         const { collection, date } = get();
         await mutate((d) =>
-          d.entries.create({ ...parsed, collection, log_date: viewKey(collection, date), parent_id: parentId }),
+          d.entries.create({
+            ...parsed,
+            content,
+            collection,
+            log_date: viewKey(collection, date),
+            parent_id: parentId,
+          }),
         )();
       },
 
@@ -136,8 +145,27 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       },
 
       editContent: (id, content) => {
-        const text = content.trim();
+        const text = content.trim().slice(0, MAX_ENTRY_CONTENT_LENGTH);
         return text ? mutate((d) => d.entries.update(id, { content: text }))() : Promise.resolve();
+      },
+
+      async cycleEntryType(id, dir) {
+        const order = ["task", "priority", "inspiration", "event", "note"] as const;
+        await mutate(async (d) => {
+          const e = await d.entries.get(id);
+          if (!e || e.status !== "open") return;
+          const next = order[(order.indexOf(e.entry_type) + dir + order.length) % order.length];
+          await d.entries.update(id, { entry_type: next });
+        })();
+      },
+
+      async toggleEntryType(id, target) {
+        await mutate(async (d) => {
+          const e = await d.entries.get(id);
+          if (!e) return;
+          if (e.status !== "open" && !(target === "priority" && e.status === "done")) return;
+          await d.entries.update(id, { entry_type: e.entry_type === target ? "task" : target });
+        })();
       },
 
       setCollapsed: (id, collapsed) => mutate((d) => d.entries.update(id, { is_collapsed: collapsed ? 1 : 0 }))(),

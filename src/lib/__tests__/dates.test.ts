@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatLocalDate, parseLocalDate, weekdayBit } from "../dates";
+import { addDays, formatHeaderDate, formatLocalDate, parseLocalDate, weekdayBit } from "../dates";
 
 describe("dates", () => {
   it("formats local date components, not UTC", () => {
@@ -22,5 +22,10 @@ describe("dates", () => {
     expect(weekdayBit("2026-12-13")).toBe(1); // Sunday
     expect(weekdayBit("2026-12-14")).toBe(2); // Monday
     expect(weekdayBit("2026-12-19")).toBe(64); // Saturday
+  });
+
+  it("formats header date as uppercase DDD · MMM D", () => {
+    expect(formatHeaderDate("2026-12-14")).toBe("MON · DEC 14");
+    expect(formatHeaderDate("2026-01-05")).toBe("MON · JAN 5");
   });
 });

@@ -24,7 +24,7 @@ Update checkboxes (`[x]`) as each task is completed and verified. Do not skip ah
 - [x] Configure `pill` and `drawer` windows in `src-tauri/tauri.conf.json` (frameless, transparent, `alwaysOnTop`, `skipTaskbar`).
 - [x] Implement `src-tauri/src/win32.rs` (`WS_EX_TOOLWINDOW` + multi-monitor `rcWork` positioning).
 - [x] Implement Rust IPC commands (`open_drawer`, `close_drawer`, `toggle_drawer`, `set_pinned`, `update_placement`, `get_monitors`).
-- [x] Register global shortcut `Alt + J` and system tray icon (`Open`, `Reset Position`, `Quit`).
+- [x] Register global shortcut `Alt + Q` and system tray icon (`Open`, `Reset Position`, `Quit`).
 - [x] Wire unpinned auto-collapse on drawer blur (`WindowEvent::Focused(false)`).
 - [x] Build `PillApp.tsx` and `DrawerShell.tsx` with `150ms–180ms` slide transitions and Pin toggle.
 
@@ -36,12 +36,12 @@ Update checkboxes (`[x]`) as each task is completed and verified. Do not skip ah
 - [x] Wire `useHexisStore.ts` (Zustand) with `stats:updated` cross-window sync to `pill`.
 
 ## Phase 3: Bullet Journal Rapid Log & Multi-Level Nesting
-- [ ] Build `DateNav.tsx` (`MON · DEC 14`, prev/next arrows, click-to-Today).
-- [ ] Build `QuickInputBar.tsx` with live signifier preview and auto-focus on drawer open.
-- [ ] Build recursive `EntryTree.tsx` and `EntryRow.tsx` supporting all Ryder Carroll symbols (`•`, `○`, `—`, `×`, `>`, `<`, `*`, `!`).
-- [ ] Implement inline editing (`Enter` save, `Esc` cancel), multi-level collapse/expand, `Tab`/`Shift+Tab` nesting, and drag-and-drop reordering.
-- [ ] Implement manual Migrate (`>`) to Today/chosen date and Schedule (`<`) to Future Log.
-- [ ] Implement Delete + 5-second `UndoToast.tsx` (`Ctrl + Z` support).
+- [x] Build `DateNav.tsx` (`MON · DEC 14`, prev/next arrows, click-to-Today).
+- [x] Build `QuickInputBar.tsx` with live signifier preview and auto-focus on drawer open.
+- [x] Build recursive `EntryTree.tsx` and `EntryRow.tsx` supporting all Ryder Carroll symbols (`•`, `○`, `—`, `×`, `>`, `<`, `*`, `!`).
+- [x] Implement inline editing (`Enter` save, `Esc` cancel), multi-level collapse/expand, `Tab`/`Shift+Tab` nesting, and drag-and-drop reordering.
+- [x] Implement manual Migrate (`>`) to Today/chosen date and Schedule (`<`) to Future Log.
+- [x] Implement Delete + 5-second `UndoToast.tsx` (`Ctrl + Z` support).
 
 ## Phase 4: Daily Habits Strip & Manager
 - [ ] Build compact `HabitStrip.tsx` showing habits scheduled for the active date.
@@ -56,6 +56,6 @@ Update checkboxes (`[x]`) as each task is completed and verified. Do not skip ah
 
 ## Phase 6: Polish, Keyboard QA & Windows Packaging
 - [ ] Audit against `docs/UI_DESIGN_HEXIS.md` anti-slop rules (colors, spacing, zero clutter).
-- [ ] Verify full keyboard flow: `Alt + J` → type → `Enter` → `Tab` nest → `Esc` collapse.
+- [ ] Verify full keyboard flow: `Alt + Q` → type → `Enter` → `Tab` nest → `Esc` collapse.
 - [ ] Test multi-monitor & taskbar work-area positioning on Windows 10/11.
 - [ ] Build release bundle (`pnpm tauri build`) and verify idle RAM footprint and cold-start speed.

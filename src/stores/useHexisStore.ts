@@ -3,10 +3,10 @@ import { emit } from "@tauri-apps/api/event";
 import { addDays, todayLocal } from "../lib/dates";
 import { openTauriDb } from "../lib/db/client";
 import { createEntriesRepo, type EntriesRepo } from "../lib/db/entriesRepo";
-import { createHabitsRepo, type HabitsRepo } from "../lib/db/habitsRepo";
+import { createHabitsRepo, type HabitPatch, type HabitsRepo, type NewHabit } from "../lib/db/habitsRepo";
 import { runMigrations } from "../lib/db/migrations";
 import { MAX_ENTRY_CONTENT_LENGTH, parseQuickInput } from "../lib/parser";
-import type { CollectionType, Entry, EntryNode, HabitWithStatus } from "../types/models";
+import type { CollectionType, Entry, EntryNode, Habit, HabitWithStatus } from "../types/models";
 
 export interface StatsPayload {
   done: number;
@@ -28,8 +28,12 @@ export interface HexisState {
   date: string;
   tree: EntryNode[];
   habits: HabitWithStatus[];
+  /** All active habits in display order, regardless of weekday schedule (Habit Manager). */
+  allHabits: Habit[];
   /** Subtree removed by the last delete, kept for undo. */
   lastDeleted: Entry[] | null;
+  /** Habit IDs removed by the last habit delete, kept for undo. */
+  lastDeletedHabits: string[] | null;
 
   init(): Promise<void>;
   refresh(): Promise<void>;
@@ -50,6 +54,13 @@ export interface HexisState {
   unmigrate(id: string): Promise<void>;
   schedule(id: string, targetMonth: string | null): Promise<void>;
   toggleHabit(id: string): Promise<void>;
+  createHabit(input: NewHabit): Promise<Habit>;
+  updateHabit(id: string, patch: HabitPatch): Promise<void>;
+  archiveHabit(id: string): Promise<void>;
+  deleteHabits(ids: string[]): Promise<void>;
+  undoDeleteHabits(): Promise<void>;
+  updateHabitsFrequency(ids: string[], frequencyMask: number): Promise<void>;
+  reorderHabit(id: string, dir: -1 | 1): Promise<void>;
 }
 
 /** Inbox and Future entries are undated (or month-dated); only Daily uses `date`. */
@@ -70,12 +81,13 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
     const sync = async () => {
       const d = need();
       const { collection, date } = get();
-      const [tree, habits, stats] = await Promise.all([
+      const [tree, habits, allHabits, stats] = await Promise.all([
         d.entries.tree(collection, viewKey(collection, date)),
         d.habits.listForDate(date),
+        d.habits.listAllActive(),
         d.entries.taskStats(d.today()),
       ]);
-      set({ tree, habits });
+      set({ tree, habits, allHabits });
       await d.emitStats(stats);
     };
     const mutate = (fn: (d: HexisDeps) => Promise<unknown>) => async () => {
@@ -89,7 +101,9 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       date: todayLocal(),
       tree: [],
       habits: [],
+      allHabits: [],
       lastDeleted: null,
+      lastDeletedHabits: null,
 
       init() {
         if (get().ready) return Promise.resolve();
@@ -173,7 +187,7 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
 
       async deleteEntry(id) {
         const snapshot = await need().entries.remove(id);
-        set({ lastDeleted: snapshot });
+        set({ lastDeleted: snapshot, lastDeletedHabits: null });
         await sync();
       },
 
@@ -192,6 +206,46 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       unmigrate: (id) => mutate((d) => d.entries.unmigrate(id))(),
       schedule: (id, targetMonth) => mutate((d) => d.entries.schedule(id, targetMonth))(),
       toggleHabit: (id) => mutate((d) => d.habits.toggle(id, get().date))(),
+
+      async createHabit(input) {
+        const created = await need().habits.create(input);
+        await sync();
+        return created;
+      },
+
+      updateHabit: (id, patch) => mutate((d) => d.habits.update(id, patch))(),
+      async archiveHabit(id) {
+        await need().habits.archive(id);
+        set({ lastDeletedHabits: [id], lastDeleted: null });
+        await sync();
+      },
+      async deleteHabits(ids) {
+        if (ids.length === 0) return;
+        await need().habits.archiveMany(ids);
+        set({ lastDeletedHabits: [...ids], lastDeleted: null });
+        await sync();
+      },
+      async undoDeleteHabits() {
+        const ids = get().lastDeletedHabits;
+        if (!ids || ids.length === 0) return;
+        await need().habits.unarchive(ids);
+        set({ lastDeletedHabits: null });
+        await sync();
+      },
+      updateHabitsFrequency: (ids, frequencyMask) =>
+        ids.length > 0 ? mutate((d) => d.habits.updateFrequencyMany(ids, frequencyMask))() : Promise.resolve(),
+
+      async reorderHabit(id, dir) {
+        const all = get().allHabits;
+        const i = all.findIndex((h) => h.id === id);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= all.length) return; // at an edge: no-op
+        const swapped = [...all];
+        [swapped[i], swapped[j]] = [swapped[j], swapped[i]];
+        const prevId = swapped[j - 1]?.id ?? null;
+        const nextId = swapped[j + 1]?.id ?? null;
+        await mutate((d) => d.habits.reorder(id, prevId, nextId))();
+      },
     };
   });
 }

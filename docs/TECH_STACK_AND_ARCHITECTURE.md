@@ -24,7 +24,7 @@
 Animating a transparent WebView2 window's width on Windows via `SetWindowPos` causes visible frame stutter and border artifacts. Hexis solves this using **two separate pre-warmed Tauri windows**:
 
 ### Window 1: `pill` (Docked Edge Tab)
-- **Dimensions:** `28px` wide × `84px` tall (transparent, frameless, `decorations: false`, `alwaysOnTop: true`, `skipTaskbar: true`, `resizable: false`).
+- **Dimensions:** `36px` wide × `84px` tall (transparent, frameless, `decorations: false`, `alwaysOnTop: true`, `skipTaskbar: true`, `resizable: false`).
 - **Position:** Snapped flush to the configured monitor's left or right work-area edge at the configured vertical offset.
 - **Role:** Shows compact task progress (`3/5`) and grip dot. Clicking it calls the Rust command `open_drawer`.
 
@@ -99,7 +99,7 @@ hexis/
 │       ├── DrawerShell.tsx      # Outer animated 340px card + header/footer
 │       ├── CollectionTabs.tsx   # Daily / Inbox / Future switcher
 │       ├── DateNav.tsx          # MON · DEC 14 + prev/next/today
-│       ├── HabitStrip.tsx       # Compact daily habit pills + inline manager
+│       ├── HabitsDrawer.tsx     # Nested slide-over daily habits check-in & manager
 │       ├── EntryTree.tsx        # Recursive multi-level nested bullet list
 │       ├── EntryRow.tsx         # Signifier toggle, inline edit, nest/migrate actions
 │       ├── QuickInputBar.tsx    # Bottom auto-focused smart input

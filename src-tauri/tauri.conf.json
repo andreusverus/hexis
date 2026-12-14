@@ -29,7 +29,7 @@
         "label": "pill",
         "title": "Hexis Pill",
         "url": "pill.html",
-        "width": 28,
+        "width": 36,
         "height": 84,
         "resizable": false,
         "decorations": false,

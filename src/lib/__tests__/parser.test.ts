@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { consumeLeadingPrefix, formatPrefixedInput, parseQuickInput } from "../parser";
+import { consumeLeadingPrefix, formatPrefixedInput, parseQuickInput, TYPE_SYMBOL } from "../parser";
+
+describe("TYPE_SYMBOL", () => {
+  it("renders open task as checkbox square and event as calendar symbol", () => {
+    expect(TYPE_SYMBOL.task).toBe("□");
+    expect(TYPE_SYMBOL.priority).toBe("*");
+    expect(TYPE_SYMBOL.event).toBe("📅");
+    expect(TYPE_SYMBOL.note).toBe("—");
+  });
+});
 
 describe("parseQuickInput", () => {
   it("defaults plain text to a task", () => {

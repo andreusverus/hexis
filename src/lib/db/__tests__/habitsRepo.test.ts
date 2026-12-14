@@ -47,6 +47,16 @@ describe("create / update / archive", () => {
   });
 });
 
+describe("listAllActive", () => {
+  it("returns all non-archived habits ordered by sort_order regardless of weekday", async () => {
+    await repo.create({ name: "daily", frequency_mask: 127 });
+    await repo.create({ name: "weekend", frequency_mask: 65 });
+    const gone = await repo.create({ name: "gone" });
+    await repo.archive(gone.id);
+    expect((await repo.listAllActive()).map((h) => h.name)).toEqual(["daily", "weekend"]);
+  });
+});
+
 describe("listForDate bitmask filtering", () => {
   it("returns only habits scheduled on the weekday", async () => {
     await repo.create({ name: "daily", frequency_mask: 127 });
@@ -109,5 +119,31 @@ describe("reorder", () => {
     await repo.reorder(d.id, b.id, c.id);
     expect(await names(MON)).toEqual(["a", "b", "d", "c"]);
     expect(a.id).toBeTruthy();
+  });
+});
+
+describe("bulk delete, undo, and frequency update", () => {
+  it("archiveMany hides multiple habits and unarchive restores them with completion history", async () => {
+    const a = await repo.create({ name: "a" });
+    const b = await repo.create({ name: "b" });
+    await repo.create({ name: "c" });
+    await repo.toggle(a.id, MON);
+
+    await repo.archiveMany([a.id, b.id]);
+    expect((await repo.listAllActive()).map((h) => h.name)).toEqual(["c"]);
+
+    await repo.unarchive([a.id, b.id]);
+    expect((await repo.listAllActive()).map((h) => h.name)).toEqual(["a", "b", "c"]);
+    const mon = await repo.listForDate(MON);
+    expect(mon.find((h) => h.id === a.id)).toMatchObject({ completedToday: true, streak: 1 });
+  });
+
+  it("updateFrequencyMany updates schedule for selected habits and rejects invalid masks", async () => {
+    const a = await repo.create({ name: "a" });
+    const b = await repo.create({ name: "b" });
+    await repo.updateFrequencyMany([a.id, b.id], 65); // Sun+Sat
+    expect(await names(MON)).toEqual([]);
+    expect(await names("2026-12-13")).toEqual(["a", "b"]); // Sunday
+    await expect(repo.updateFrequencyMany([a.id], 0)).rejects.toThrow();
   });
 });

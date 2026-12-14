@@ -17,7 +17,7 @@ The drawer header SHALL display the active date formatted as uppercase `DDD · M
 - **THEN** the active date resets to the current local date and the rapid log refreshes
 
 ### Requirement: Smart quick-input bar with auto-focus
-The drawer SHALL render a bottom quick-input bar (`44px` height) that auto-focuses whenever the drawer opens, displays a live signifier/type preview (`•`, `○`, `—`, `*`, `!`) as prefixes are typed, and commits an entry on `Enter` while retaining focus.
+The drawer SHALL render a bottom quick-input bar (`44px` height) that auto-focuses whenever the drawer opens, displays a live signifier/type preview (`□`, calendar icon, `—`, `*`, `!`) as prefixes are typed, and commits an entry on `Enter` while retaining focus.
 
 #### Scenario: Drawer open focuses quick-input bar
 - **WHEN** the drawer receives the `drawer:open` event
@@ -34,11 +34,11 @@ The drawer SHALL render a bottom quick-input bar (`44px` height) that auto-focus
 - **THEN** no entry is created
 
 ### Requirement: Recursive multi-level entry tree and Ryder Carroll symbols
-The rapid log SHALL render entries recursively with `16px` indentation per nesting depth, `1px` vertical guide lines for nested levels, collapsible parent toggles when children exist, and exact Ryder Carroll symbols (`•` open task, `×` done task, `>` migrated, `<` scheduled, `○` event, `—` note, `*` priority, `!` inspiration).
+The rapid log SHALL render entries recursively with `16px` indentation per nesting depth, `1px` vertical guide lines for nested levels, collapsible parent toggles when children exist, and exact symbols (`□` open task, `☑` done task, `>` migrated, `<` scheduled, calendar icon event, `—` note, `*` priority, `!` inspiration).
 
 #### Scenario: Toggle task completion from symbol click
-- **WHEN** the user clicks the `•` symbol of an open task (or `×` of a done task)
-- **THEN** the task toggles between `open` (`•`) and `done` (`×`) with muted strikethrough styling on done tasks
+- **WHEN** the user clicks the `□` symbol of an open task (or `☑` of a done task)
+- **THEN** the task toggles between `open` (`□`) and `done` (`☑`) with muted strikethrough styling on done tasks
 
 #### Scenario: Collapse and expand parent entry
 - **WHEN** the user clicks the collapse toggle on an entry that has children
@@ -57,7 +57,7 @@ Entry rows SHALL support `ArrowUp` / `ArrowDown` focus navigation between visibl
 
 #### Scenario: Keyboard list navigation and task toggle
 - **WHEN** the user presses `ArrowUp` from the quick-input bar, navigates with `ArrowUp`/`ArrowDown`, and presses `Space` on a task row
-- **THEN** focus moves through visible entry rows and `Space` toggles the focused task between `open` (`•`) and `done` (`×`)
+- **THEN** focus moves through visible entry rows and `Space` toggles the focused task between `open` (`□`) and `done` (`☑`)
 
 #### Scenario: Inline edit save and cancel
 - **WHEN** the user clicks an entry's text or presses `Enter` to edit inline, modifies it, and presses `Enter`
@@ -65,7 +65,7 @@ Entry rows SHALL support `ArrowUp` / `ArrowDown` focus navigation between visibl
 - **AND** pressing `Esc` during inline editing discards changes and exits edit mode without collapsing the drawer
 
 ### Requirement: Keyboard type cycling, nesting, and reordering
-Focused entry rows SHALL support `Shift+ArrowLeft` / `Shift+ArrowRight` to cycle open entry type (`task` ↔ `priority` ↔ `inspiration` ↔ `event` ↔ `note`), `*` / `!` to toggle between priority/inspiration and `task`, `Tab` / `Shift+Tab` multi-level indent/outdent, and `Alt+ArrowUp` / `Alt+ArrowDown` sibling reordering, while preserving row focus after each operation. Open `priority` (`*`) tasks SHALL pin to the top of their sibling list and unpin when marked `done` (`×`).
+Focused entry rows SHALL support `Shift+ArrowLeft` / `Shift+ArrowRight` to cycle open entry type (`task` ↔ `priority` ↔ `inspiration` ↔ `event` ↔ `note`), `*` / `!` to toggle between priority/inspiration and `task`, `Tab` / `Shift+Tab` multi-level indent/outdent, and `Alt+ArrowUp` / `Alt+ArrowDown` sibling reordering, while preserving row focus after each operation. Open `priority` (`*`) tasks SHALL pin to the top of their sibling list and unpin when marked `done` (`☑`).
 
 #### Scenario: Cycle entry type and signifiers
 - **WHEN** the user presses `Shift+ArrowRight` or `*` / `!` on a focused open entry row
@@ -87,7 +87,7 @@ Entry rows SHALL support dragging an entry onto another sibling in the same pare
 - **THEN** the entry moves to the dropped position and persists its new `sort_order`
 
 ### Requirement: Manual migrate popover for tasks and priorities
-Open `task` (`•`) and `priority` (`*`) entries SHALL expose a single hover/focus Move-to-day curved-arrow micro-action (`Move to tomorrow`) that opens a compact inline popover inside the drawer defaulting to tomorrow (`Today + 1`) with a date picker restricted against past dates (`min = Today + 1` on today/future views, `min = Today` on past views).
+Open `task` (`□`) and `priority` (`*`) entries SHALL expose a single hover/focus Move-to-day curved-arrow micro-action (`Move to tomorrow`) that opens a compact inline popover inside the drawer defaulting to tomorrow (`Today + 1`) with a date picker restricted against past dates (`min = Today + 1` on today/future views, `min = Today` on past views).
 
 #### Scenario: Manual migrate to tomorrow or chosen future date
 - **WHEN** the user triggers the curved-arrow Move action on an open `task` or `priority` entry and confirms Tomorrow (or Today on a past view) or a valid future date
@@ -102,8 +102,16 @@ Deleting an entry SHALL remove it immediately and show a non-intrusive bottom `U
 - **THEN** the deleted entry and its descendants are restored and the toast dismisses
 
 ### Requirement: Minimalist daily footer
-The drawer footer (`28px` height) SHALL display the active date's task completion counter (`done/total tasks`) in monospace muted text alongside the `Alt+Q` shortcut hint.
+The drawer footer (`34px` height) SHALL display the active date's task completion counter (`done/total tasks`) and a bordered habit trigger button (`done/total habits`, counting only habits scheduled for the viewed date, which toggles the nested Habits drawer) in monospace text alongside the `Alt+Q` shortcut hint.
 
 #### Scenario: Footer reflects task completion count
 - **WHEN** the active date has `3` done tasks out of `5` tasks (`open` + `done`)
 - **THEN** the footer displays `3/5 tasks`
+
+#### Scenario: Footer reflects habit completion count
+- **WHEN** the viewed date has `2` completed habits out of `4` habits scheduled for that date
+- **THEN** the footer displays `2/4 habits` next to the task counter
+
+#### Scenario: Footer habit counter follows the viewed date
+- **WHEN** the user navigates to another date with a different habit schedule
+- **THEN** the habit counter recomputes from that date's scheduled habits and completions

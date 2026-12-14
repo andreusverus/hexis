@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Calendar } from "lucide-react";
 import {
   MAX_ENTRY_CONTENT_LENGTH,
   TYPE_COLOR,
@@ -62,7 +63,11 @@ export function InlineChildInput({ parentId, onClose, onCreated }: InlineChildIn
       <span
         className={`w-[18px] shrink-0 text-center font-mono text-[15px] leading-[1.35] select-none ${TYPE_COLOR[entryType]}`}
       >
-        {TYPE_SYMBOL[entryType]}
+        {entryType === "event" ? (
+          <Calendar size={13} strokeWidth={1.75} className="inline-block align-[-2px]" />
+        ) : (
+          TYPE_SYMBOL[entryType]
+        )}
       </span>
       <input
         ref={inputRef}

@@ -200,4 +200,68 @@ describe("habits", () => {
     await st.getState().toggleHabit(h.id);
     expect(st.getState().habits[0]).toMatchObject({ completedToday: true, streak: 1 });
   });
+
+  it("loads allHabits including habits unscheduled for the viewed date, but strip habits stay filtered", async () => {
+    const weekend = await s().createHabit({ name: "Weekend", frequency_mask: 65 }); // Sun+Sat; TODAY is Monday
+    expect(s().allHabits.map((h) => h.name)).toEqual(["Weekend"]);
+    expect(s().habits).toEqual([]);
+    await s().createHabit({ name: "Daily" });
+    expect(s().allHabits.map((h) => h.name)).toEqual(["Weekend", "Daily"]);
+    expect(s().habits.map((h) => h.name)).toEqual(["Daily"]);
+    expect(weekend).toMatchObject({ name: "Weekend", frequency_mask: 65 });
+  });
+
+  it("updateHabit edits identity and frequency, refreshing strip visibility", async () => {
+    const h = await s().createHabit({ name: "Weekend", frequency_mask: 65 });
+    expect(s().habits).toEqual([]);
+    await s().updateHabit(h.id, { name: "Everyday", icon: "E", frequency_mask: 127 });
+    expect(s().allHabits[0]).toMatchObject({ name: "Everyday", icon: "E", frequency_mask: 127 });
+    expect(s().habits.map((x) => x.name)).toEqual(["Everyday"]);
+  });
+
+  it("archiveHabit removes the habit from manager and strip state", async () => {
+    const h = await s().createHabit({ name: "Read" });
+    expect(s().habits).toHaveLength(1);
+    await s().archiveHabit(h.id);
+    expect(s().allHabits).toEqual([]);
+    expect(s().habits).toEqual([]);
+  });
+
+  it("reorderHabit moves a habit up/down in allHabits and strip order, no-op at the edges", async () => {
+    const a = await s().createHabit({ name: "a" });
+    const b = await s().createHabit({ name: "b" });
+    const c = await s().createHabit({ name: "c" });
+    await s().reorderHabit(a.id, -1); // already first: no-op, must not throw
+    expect(s().allHabits.map((h) => h.name)).toEqual(["a", "b", "c"]);
+    await s().reorderHabit(c.id, -1);
+    expect(s().allHabits.map((h) => h.name)).toEqual(["a", "c", "b"]);
+    expect(s().habits.map((h) => h.name)).toEqual(["a", "c", "b"]);
+    await s().reorderHabit(a.id, 1);
+    expect(s().allHabits.map((h) => h.name)).toEqual(["c", "a", "b"]);
+    expect(b.id).toBeTruthy();
+  });
+
+  it("deleteHabits removes selected habits and undoDeleteHabits restores them with history", async () => {
+    const a = await s().createHabit({ name: "a" });
+    const b = await s().createHabit({ name: "b" });
+    await s().createHabit({ name: "c" });
+    await s().toggleHabit(a.id);
+
+    await s().deleteHabits([a.id, b.id]);
+    expect(s().allHabits.map((h) => h.name)).toEqual(["c"]);
+    expect(s().lastDeletedHabits).toEqual([a.id, b.id]);
+
+    await s().undoDeleteHabits();
+    expect(s().allHabits.map((h) => h.name)).toEqual(["a", "b", "c"]);
+    expect(s().lastDeletedHabits).toBeNull();
+    expect(s().habits.find((h) => h.id === a.id)).toMatchObject({ completedToday: true, streak: 1 });
+  });
+
+  it("updateHabitsFrequency updates schedule for multiple habits at once", async () => {
+    const a = await s().createHabit({ name: "a" });
+    const b = await s().createHabit({ name: "b" });
+    await s().updateHabitsFrequency([a.id, b.id], 65); // Sun+Sat; TODAY is Monday
+    expect(s().habits).toEqual([]);
+    expect(s().allHabits.map((h) => h.frequency_mask)).toEqual([65, 65]);
+  });
 });

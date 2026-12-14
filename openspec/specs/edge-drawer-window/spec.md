@@ -11,7 +11,7 @@ The application SHALL run with two frameless, transparent, shadowless (`shadow: 
 
 #### Scenario: Application starts in docked pill state
 - **WHEN** Hexis launches
-- **THEN** the `pill` window is visible at the configured monitor edge with `28px` width and `84px` height
+- **THEN** the `pill` window is visible at the configured monitor edge with `36px` width and `84px` height
 - **AND** the `drawer` window is hidden
 - **AND** neither window appears in the Windows taskbar or `Alt + Tab` switcher
 

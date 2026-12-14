@@ -43,30 +43,30 @@ Hexis supports the complete classic Bullet Journal symbol vocabulary:
 
 | Symbol | Name | Category | Meaning / Behavior |
 | :---: | :--- | :--- | :--- |
-| `•` | **Task** | Entry Type | Actionable item (default entry type). |
-| `×` | **Task Done** | Task State | Completed task (muted styling + subtle strikethrough). |
+| `□` | **Task** | Entry Type | Actionable item (default entry type). |
+| `☑` | **Task Done** | Task State | Completed task (muted styling + subtle strikethrough). |
 | `>` | **Migrated** | Task State | Manually moved forward to another day (e.g., Today or Tomorrow). |
 | `<` | **Scheduled** | Task State | Manually moved to the **Future Log** (with optional target month/date). |
-| `○` | **Event** | Entry Type | Date/time-related experience, meeting, or milestone. |
+| `📅` (Calendar icon) | **Event** | Entry Type | Date/time-related experience, meeting, or milestone. |
 | `—` | **Note** | Entry Type | Fact, idea, thought, or observation. |
 | `*` | **Priority** | Signifier | Modifier prefix marking high importance (can combine with any type). |
 | `!` | **Inspiration** | Signifier | Modifier prefix marking a great idea, mantra, or insight. |
 
 #### Entry Operations (MVP)
 - **Smart Quick-Input Bar (Bottom):**
-  - Default input creates a **Task (`•`)**.
-  - Typing `- `, `o `, `* `, or `! ` consumes the prefix into the left symbol indicator (`—`, `○`, `*`, `!`), keeping only clean entry text in the input (`Backspace` on empty input reverts the active type/signifier).
+  - Default input creates a **Task (`□`)**.
+  - Typing `- `, `o `, `* `, or `! ` consumes the prefix into the left symbol indicator (`—`, calendar icon, `*`, `!`), keeping only clean entry text in the input (`Backspace` on empty input reverts the active type/signifier).
   - Entry text is capped at `280` characters; pressing `Enter` commits immediately and keeps focus ready for rapid logging.
 - **Multi-Level Nesting:**
-  - Arbitrary nesting depth (not limited to 1 level). Any entry type can be nested under another (e.g., `—` Notes or sub-tasks under a `•` Task or `○` Event).
+  - Arbitrary nesting depth (not limited to 1 level). Any entry type can be nested under another (e.g., `—` Notes or sub-tasks under a `□` Task or Event).
   - `Tab` indents under the previous sibling; `Shift + Tab` outdents (preserving row focus).
   - Collapsible parent toggle when an item has children (`ArrowLeft`/`ArrowRight`, `C`, or chevron click); long entry copy (`>70` chars) collapses to 2 lines with an inline `more`/`less` toggle.
 - **Manual Task Migration (`>`):**
   - Strictly manual (Option A). No automatic carry-over of unfinished tasks.
-  - When reviewing a past day (e.g., yesterday), clicking **Migrate (`>`)** marks the original task `>` and creates a linked open `•` Task on Today (or a chosen target date).
+  - When reviewing a past day (e.g., yesterday), clicking **Migrate (`>`)** marks the original task `>` and creates a linked open `□` Task on Today (or a chosen target date).
   - Clicking **Schedule (`<`)** marks the original task `<` and moves a linked copy to the **Future Log**.
 - **Inline Editing, Keyboard Navigation, Reordering & Delete/Undo:**
-  - `ArrowUp` / `ArrowDown` navigates between entries and the Quick-Input Bar; `Space` toggles task completion; `Shift + ←` / `Shift + →` cycles entry type (`•` ↔ `○` ↔ `—`); `*` / `!` toggles Priority / Inspiration; `Enter` or click text edits inline (`Enter` saves, `Esc` cancels, preserving row focus).
+  - `ArrowUp` / `ArrowDown` navigates between entries and the Quick-Input Bar; `Space` toggles task completion; `Shift + ←` / `Shift + →` cycles entry type (`□` ↔ `*` ↔ `!` ↔ Event ↔ `—`); `*` / `!` toggles Priority / Inspiration; `Enter` or click text edits inline (`Enter` saves, `Esc` cancels, preserving row focus).
   - Drag-and-drop (or `Alt + Up/Down`) to reorder entries within siblings.
   - `Delete` / `Backspace` or trash button removes the entry with a brief, non-intrusive bottom **Undo** toast (`5s` window, `Ctrl + Z`).
 
@@ -77,17 +77,17 @@ Compact view switcher in the drawer header (3 tabs/icons):
 3. **Future Log** — Lightweight list grouped by upcoming months (or undated future bucket) for `<` Scheduled items and future events/tasks.
 
 ### 3.3 Daily Habits (MVP)
-- **Compact Habit Strip:** Placed cleanly at the top of the Daily Log view. Compact horizontal pills/chips so it never crowds the bullet log.
+- **Nested Habits Slide-Over Drawer:** Kept separate from the main todo list so the Daily Log stays uncluttered all day. Opened via the footer `x/y habits` trigger or `Alt + H` (`Esc` closes back to the log) for calm end-of-day check-ins.
 - **Custom Frequency (Default: Daily):**
   - Each habit defaults to **Daily** (all 7 days).
   - Supports custom weekday schedules (e.g., Mon/Wed/Fri or Weekdays only).
-  - Only habits scheduled for the viewed date appear active in that day's strip.
-- **Interaction:** Single click toggles completion on/off with Electric Blue (`#2E7CF6`) highlight.
-- **Feedback:** Subtle streak indicator or daily completion counter (compact, no bulky charts).
-- **Basic Habit Manager:** Minimal inline `+` button / compact popover to create, rename, pick a short icon/emoji, select frequency days, reorder, or archive habits.
+  - Only habits scheduled for the viewed date appear in the Check-in list.
+- **Interaction:** Spacious vertical rows (`○` / `●` circle + name + right-aligned streak). Single click or keyboard `↑`/`↓` + `Space`/`Enter` toggles completion (calm muted strikethrough + filled Electric Blue `●` circle).
+- **Feedback:** Subtle streak indicator (`· n`) when streak > 0 and footer daily completion counter (compact, no bulky charts).
+- **Manage Mode:** Secondary `Manage` toggle inside the Habits drawer to add habits (Daily default + collapsible custom days), inline-edit rows (rename, reorder, collapsible weekday schedule, Delete with 5s Undo toast / `Ctrl+Z`), or multi-select habits to bulk-delete or bulk-set custom days.
 
 ### 3.4 Minimalist Footer
-- Displays compact daily completion metric (e.g., `3/5 tasks · 2/4 habits`) and hotkey hint (`Alt+Q`).
+- Displays compact daily completion metric (e.g., `3/5 tasks · 2/4 habits`, where `2/4 habits` opens the nested Habits drawer) and hotkey hint (`Alt+Q`).
 - Quick access icon for minimal **Settings** (edge side, monitor, vertical offset, autostart toggle).
 
 ---
@@ -97,7 +97,7 @@ Compact view switcher in the drawer header (3 tabs/icons):
 Do **not** implement these in v1:
 - Global full-text search (`Ctrl + F`) across past days and collections.
 - Markdown / JSON export and backup tools.
-- Time-based desktop notifications or calendar reminders for `○` Events.
+- Time-based desktop notifications or calendar reminders for Events.
 - Cloud sync, user accounts, or mobile companion apps.
 - Countable/numeric habits (e.g., `4/8` cups) — v1 habits are binary toggles only.
 - Analytics dashboards, heatmaps, or gamification badges.

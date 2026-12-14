@@ -22,9 +22,9 @@ Define these exact tokens in `src/styles/tokens.css`:
 | :--- | :--- | :--- | :--- |
 | **60% Dominant** | `--bg-base` | `#141517` | Main drawer surface & docked pill background (Deep Charcoal). |
 | **60% Elevated** | `--bg-elevated` | `#1C1E22` | Quick-input bar, habit pills, hover rows, inline popovers. |
-| **60% Border** | `--border-subtle` | `#26292E` | 1px hairlines separating header, habit strip, log, and footer. |
+| **60% Border** | `--border-subtle` | `#26292E` | 1px hairlines separating header, log, nested drawers, and footer. |
 | **30% Primary Text** | `--text-primary` | `#E8E2D5` | Primary entry copy, dates, active bullet symbols (Warm Sand). |
-| **30% Muted Text** | `--text-muted` | `#8E8A82` | Completed tasks (`×`), migrated items (`>`), timestamps, hints (Muted Sand). |
+| **30% Muted Text** | `--text-muted` | `#8E8A82` | Completed tasks (`☑`), migrated items (`>`), timestamps, hints (Muted Sand). |
 | **10% Accent** | `--accent-blue` | `#2E7CF6` | **Strictly reserved** for active states, completed habits, focus rings, active Pin icon, and primary submit action. |
 | **10% Accent Soft** | `--accent-blue-soft` | `rgba(46, 124, 246, 0.14)` | Subtle fill for completed habit pill or active tab background. |
 
@@ -33,14 +33,14 @@ Define these exact tokens in `src/styles/tokens.css`:
 ## 3. Typography
 
 - **UI & Entry Copy:** `Inter`, system-ui, sans-serif (`15px` entry text, `1.45` line-height, regular `400` weight).
-- **Monospace Metadata & Symbols:** `JetBrains Mono`, monospace (`13px` date header `MON · DEC 14`, `12px`–`13px` progress counters `3/5`, `12px` shortcut hints `Alt+Q`, and crisp bullet signifiers `• * ! ○ — ×`).
+- **Monospace Metadata & Symbols:** `JetBrains Mono`, monospace (`13px` date header `MON · DEC 14`, `12px`–`13px` progress counters `3/5`, `12px` shortcut hints `Alt+Q`, crisp bullet signifiers `□ * ! — ☑`, habit circles `○ ●`, and monochrome Lucide `Calendar` icon for Events).
 
 ---
 
 ## 4. Layout & Exact Dimensions
 
 ### 4.1 Docked Edge Pill (`pill` window)
-- **Size:** `28px` wide × `84px` tall.
+- **Size:** `36px` wide × `84px` tall (widened from `28px` so the `done/total` counter has breathing room).
 - **Shape:** Rounded on the inner edge only (`border-radius: 10px 0 0 10px` when docked right; mirrored when docked left).
 - **Opacity:** `0.72` at rest, `1.0` on hover.
 - **Content (vertical stack):**
@@ -57,24 +57,23 @@ Define these exact tokens in `src/styles/tokens.css`:
    - Left: Collection switcher icons (`Daily` | `Inbox` | `Future`) — minimal 14px Lucide icons, active tab underlined/highlighted in `#2E7CF6`.
    - Center (Daily view): `< MON · DEC 14 >` in `JetBrains Mono 11px` uppercase (`#E8E2D5`). Clicking date jumps back to Today.
    - Right: **Pin toggle** (turns `#2E7CF6` when pinned) + **Close** icon.
-2. **Compact Habit Strip (Daily view only, `40px–44px` height, bottom hairline border):**
-   - Horizontal scrollable/wrapping row of compact pills (`height: 26px`, `padding: 0 8px`, `border-radius: 6px`).
-   - Unchecked: `#1C1E22` bg, `1px solid #26292E`, `#8E8A82` text.
-   - Checked: `rgba(46, 124, 246, 0.14)` bg, `1px solid #2E7CF6`, `#E8E2D5` text.
-   - Trailing `+` mini-button (`26px × 26px`) to open the compact inline Habit Manager.
-3. **Rapid Bullet Log (Flex-1 scrollable body, `padding: 8px 10px`):**
+2. **Rapid Bullet Log (Flex-1 scrollable body, `padding: 8px 10px`):**
    - Clean vertical list of `EntryRow` items.
    - **Nesting indentation:** `16px` per depth level with a subtle `1px solid #26292E` vertical guide line.
    - **Row anatomy:**
-     - Single clickable symbol (`•` Task, `*` Priority in `#FB923C`, `!` Inspiration in `#2E7CF6`, `○` Event, `—` Note, `×` Done) in fixed-width `18px` monospace slot.
+     - Single clickable symbol (`□` Task, `*` Priority in `#FB923C`, `!` Inspiration in `#2E7CF6`, Calendar icon Event, `—` Note, `☑` Done task) in fixed-width `18px` monospace slot.
      - Entry text (`280`-char max; click or `Enter` to edit inline with crisp `1px` `#2E7CF6` underline; entries `>70` chars clamp to 2 lines with an inline `more`/`less` toggle; migrated rows show muted text + subtle `moved` tag).
      - Hover-only micro-actions on the right (`13px` muted icons): Move to tomorrow (curved arrow, only on open `task`/`priority`), Delete. Hidden until row hover/focus (and hidden during inline edit) to keep the list spotless.
-4. **Smart Quick-Input Bar (`44px` height, top hairline border, `#1C1E22` bg):**
-   - Left indicator showing active type symbol (`•`, `*`, `!`, `○`, `—`) as a single leading prefix (`* `, `! `, `- `, `o `) is consumed from the input (`Backspace` on empty reverts to `•`).
+3. **Smart Quick-Input Bar (`44px` height, top hairline border, `#1C1E22` bg):**
+   - Left indicator showing active type symbol (`□`, `*`, `!`, calendar icon, `—`) as a single leading prefix (`* `, `! `, `- `, `o `) is consumed from the input (`Backspace` on empty reverts to `□`).
    - Borderless text input (`15px`, `#E8E2D5`, `280`-char max with compact `len/280` counter at `200+` chars, placeholder `Add task... (*, !, -, o)` in `#8E8A82`).
    - Focused state shows a crisp `1px` top border highlight in `#2E7CF6`.
-5. **Minimalist Footer (`28px` height, `#141517`):**
-   - Left: `3/5 tasks · 2/4 habits` (`JetBrains Mono 10px`, `#8E8A82`).
+4. **Nested Habits Slide-Over Drawer (Daily view, triggered from footer `x/y habits` or `Alt + H`):**
+   - Full-height CSS slide-over panel (`160ms cubic-bezier(0.16, 1, 0.3, 1)`) covering the log body while keeping the main Daily Log clutter-free all day.
+   - **Check-in mode (default):** Vertical rows (`min-height: 42px`, `border-radius: 8px`) with `○`/`●` circle, habit name, and right-aligned streak (`· n`). Checked rows stay calm (`1px solid #26292E`, muted strikethrough text, Electric Blue filled `●` circle only).
+   - **Manage mode (`Manage` toggle):** Single-field add form (`New habit (Daily)…` + optional collapsible `Custom` weekday chips) + flat list of all active habits with multi-select checkboxes (bulk `Days` schedule apply + bulk `Delete` with 5s Undo toast) and in-place inline `Edit` (rename, reorder `↑`/`↓`, collapsible `Change` weekday chips, `Delete` with Undo).
+5. **Minimalist Footer (`34px` height, `#141517`):**
+   - Left: `3/5 tasks` (`JetBrains Mono 12px`, `#8E8A82`) + bordered elevated pill button `2/4 habits ›` (`height: 24px`, `#1C1E22` bg, `1px solid #26292E`, `#E8E2D5` text; Electric Blue highlight when open or all habits done) to open the nested Habits drawer.
    - Right: `Alt+Q` hint + tiny gear icon for inline Settings panel.
 
 ---
@@ -84,13 +83,14 @@ Define these exact tokens in `src/styles/tokens.css`:
 | Key | Context | Action |
 | :--- | :--- | :--- |
 | `Alt + Q` | Global (Windows) | Toggle Hexis drawer open/closed; auto-focus Quick-Input on open. |
+| `Alt + H` | Drawer open (Daily) | Toggle nested Habits check-in drawer open/closed. |
 | `Esc` | Drawer open | Cancel inline edit → or close inline panel → or collapse drawer (if unpinned). |
 | `/` | Drawer open (not typing) | Focus Quick-Input Bar. |
 | `Enter` | Quick-Input | Add bullet entry immediately. |
 | `↑` / `↓` | Quick-Input / Row | Move focus between entries and Quick-Input Bar. |
-| `Space` | Focused row | Toggle task/priority completion (`•`/`*` ↔ `×`). |
-| `Shift + ←` / `Shift + →` | Focused open row | Cycle entry type (`•` Task ↔ `*` Priority ↔ `!` Inspiration ↔ `○` Event ↔ `—` Note). |
-| `*` / `!` | Focused row | Toggle between Priority (`*`) / Inspiration (`!`) and Task (`•`). |
+| `Space` | Focused row | Toggle task/priority completion (`□`/`*` ↔ `☑`). |
+| `Shift + ←` / `Shift + →` | Focused open row | Cycle entry type (`□` Task ↔ `*` Priority ↔ `!` Inspiration ↔ Event ↔ `—` Note). |
+| `*` / `!` | Focused row | Toggle between Priority (`*`) / Inspiration (`!`) and Task (`□`). |
 | `Enter` | Focused row | Start inline editing. |
 | `Shift + Enter` | Focused row | Open inline nested child input (auto-expands; `Enter` adds & selects child, `Esc` closes). |
 | `←` / `→` / `C` | Focused parent row | Collapse / expand (or toggle) nested children. |

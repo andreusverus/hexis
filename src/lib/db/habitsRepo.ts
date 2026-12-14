@@ -73,6 +73,34 @@ export function createHabitsRepo(db: DbClient) {
       await db.execute("UPDATE habits SET is_archived = 1 WHERE id = ?", [id]);
     },
 
+    async archiveMany(ids: readonly string[]): Promise<void> {
+      if (ids.length === 0) return;
+      await db.transaction(async (tx) => {
+        for (const id of ids) {
+          await tx.execute("UPDATE habits SET is_archived = 1 WHERE id = ?", [id]);
+        }
+      });
+    },
+
+    async unarchive(ids: readonly string[]): Promise<void> {
+      if (ids.length === 0) return;
+      await db.transaction(async (tx) => {
+        for (const id of ids) {
+          await tx.execute("UPDATE habits SET is_archived = 0 WHERE id = ?", [id]);
+        }
+      });
+    },
+
+    async updateFrequencyMany(ids: readonly string[], frequencyMask: number): Promise<void> {
+      assertMask(frequencyMask);
+      if (ids.length === 0) return;
+      await db.transaction(async (tx) => {
+        for (const id of ids) {
+          await tx.execute("UPDATE habits SET frequency_mask = ? WHERE id = ?", [frequencyMask, id]);
+        }
+      });
+    },
+
     /** Move a habit between two others (either may be null for an open end). */
     reorder(id: string, prevId: string | null, nextId: string | null): Promise<void> {
       return db.transaction(async (tx) => {
@@ -90,6 +118,13 @@ export function createHabitsRepo(db: DbClient) {
           id,
         ]);
       });
+    },
+
+    /** All active habits in display order, regardless of weekday schedule. */
+    async listAllActive(): Promise<Habit[]> {
+      return db.select<Habit>(
+        `SELECT * FROM habits WHERE is_archived = 0 ORDER BY sort_order ASC, created_at ASC, id ASC`,
+      );
     },
 
     /** Active habits scheduled on `date`, with completion on that date and streak as of it. */

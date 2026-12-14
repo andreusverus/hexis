@@ -180,7 +180,7 @@ export function DrawerShell({ headerCenter, children, footer }: DrawerShellProps
             </div>
           )}
         </section>
-        <footer className="flex h-[28px] shrink-0 items-center justify-between border-t border-border-subtle bg-bg-base px-3 font-mono text-[12px] text-text-muted">
+        <footer className="flex h-[34px] shrink-0 items-center justify-between border-t border-border-subtle bg-bg-base px-3 font-mono text-[12px] text-text-muted">
           {footer ?? (
             <>
               <span>0/0 tasks · 0/0 habits</span>

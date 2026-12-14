@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { Calendar } from "lucide-react";
 import {
   MAX_ENTRY_CONTENT_LENGTH,
   TYPE_COLOR,
@@ -105,7 +106,11 @@ export function QuickInputBar() {
       <span
         className={`inline-block w-[14px] shrink-0 text-center font-mono text-[15px] select-none ${TYPE_COLOR[entryType]}`}
       >
-        {TYPE_SYMBOL[entryType]}
+        {entryType === "event" ? (
+          <Calendar size={13} strokeWidth={1.75} className="inline-block align-[-2px]" />
+        ) : (
+          TYPE_SYMBOL[entryType]
+        )}
       </span>
       <input
         ref={inputRef}

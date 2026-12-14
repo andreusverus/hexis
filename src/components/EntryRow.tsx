@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { ChevronDown, ChevronRight, Redo2, Trash2, Undo2 } from "lucide-react";
+import { Calendar, ChevronDown, ChevronRight, Redo2, Trash2, Undo2 } from "lucide-react";
 import { resolveMigrateBounds } from "../lib/dates";
 import { resolveDropNeighbors, resolveSiblingMove } from "../lib/entryReorder";
 import { MAX_ENTRY_CONTENT_LENGTH } from "../lib/parser";
@@ -36,13 +36,15 @@ function focusRow(id: string) {
 }
 
 function getSymbol(node: EntryNode): string {
-  if (node.status === "done") return "×";
+  if (node.status === "done") {
+    return node.entry_type === "task" || node.entry_type === "priority" ? "☑" : "×";
+  }
   if (node.status === "scheduled") return "<";
   if (node.entry_type === "priority") return "*";
   if (node.entry_type === "inspiration") return "!";
-  if (node.entry_type === "event") return "○";
+  if (node.entry_type === "event") return "📅";
   if (node.entry_type === "note") return "—";
-  return "•";
+  return "□";
 }
 
 export function EntryRow({
@@ -311,7 +313,11 @@ export function EntryRow({
                   : "text-text-primary"
           }`}
         >
-          {getSymbol(node)}
+          {node.status !== "done" && node.status !== "scheduled" && node.entry_type === "event" ? (
+            <Calendar size={13} strokeWidth={1.75} className="inline-block align-[-2px]" />
+          ) : (
+            getSymbol(node)
+          )}
         </button>
 
         {editing ? (

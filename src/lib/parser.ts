@@ -22,10 +22,10 @@ const TYPE_PREFIX: Partial<Record<EntryType, string>> = {
 };
 
 export const TYPE_SYMBOL: Record<EntryType, string> = {
-  task: "•",
+  task: "□",
   priority: "*",
   inspiration: "!",
-  event: "○",
+  event: "📅",
   note: "—",
 };
 

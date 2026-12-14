@@ -38,15 +38,15 @@ Update checkboxes (`[x]`) as each task is completed and verified. Do not skip ah
 ## Phase 3: Bullet Journal Rapid Log & Multi-Level Nesting
 - [x] Build `DateNav.tsx` (`MON · DEC 14`, prev/next arrows, click-to-Today).
 - [x] Build `QuickInputBar.tsx` with live signifier preview and auto-focus on drawer open.
-- [x] Build recursive `EntryTree.tsx` and `EntryRow.tsx` supporting all Ryder Carroll symbols (`•`, `○`, `—`, `×`, `>`, `<`, `*`, `!`).
+- [x] Build recursive `EntryTree.tsx` and `EntryRow.tsx` supporting all symbols (`□`, `☑`, calendar Event, `—`, `>`, `<`, `*`, `!`).
 - [x] Implement inline editing (`Enter` save, `Esc` cancel), multi-level collapse/expand, `Tab`/`Shift+Tab` nesting, and drag-and-drop reordering.
 - [x] Implement manual Migrate (`>`) to Today/chosen date and Schedule (`<`) to Future Log.
 - [x] Implement Delete + 5-second `UndoToast.tsx` (`Ctrl + Z` support).
 
-## Phase 4: Daily Habits Strip & Manager
-- [ ] Build compact `HabitStrip.tsx` showing habits scheduled for the active date.
-- [ ] Wire single-click toggle with Electric Blue (`#2E7CF6`) active highlight and streak display.
-- [ ] Build minimal inline Habit Manager (`+` popover): add, rename, icon/emoji picker, weekday frequency selector (default Daily), reorder, and archive.
+## Phase 4: Daily Habits Nested Drawer & Manager
+- [x] Build nested slide-over `HabitsDrawer.tsx` triggered from bordered footer `x/y habits` pill button or `Alt + H`, keeping the main Daily Log clutter-free.
+- [x] Wire Check-in mode (`○`/`●` circle, calm muted strikethrough done state, streak `· n`, keyboard `↑`/`↓` + `Space`/`Enter`).
+- [x] Build Manage mode inside `HabitsDrawer.tsx`: single-field Daily add form + collapsible custom weekday picker, compact schedule badge (`Daily`, `Weekdays`, `Weekends`, `3/wk`–`6/wk` + hover tooltip), in-place inline edit (rename, `↑`/`↓` reorder, collapsible days, `Delete` with 5s `UndoToast` / `Ctrl+Z`), and multi-select bulk `Days` + bulk `Delete`.
 
 ## Phase 5: Collections (Inbox & Future Log) & Settings
 - [ ] Build `CollectionTabs.tsx` switcher (`Daily` | `Inbox` | `Future`).

@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Minimalist daily footer
-The drawer footer (`28px` height) SHALL display the active date's task completion counter (`done/total tasks`) and habit completion counter (`done/total habits`, counting only habits scheduled for the viewed date) in monospace muted text alongside the `Alt+Q` shortcut hint.
+The drawer footer (`34px` height) SHALL display the active date's task completion counter (`done/total tasks`) and a bordered habit trigger button (`done/total habits`, counting only habits scheduled for the viewed date, which toggles the nested Habits drawer) in monospace text alongside the `Alt+Q` shortcut hint.
 
 #### Scenario: Footer reflects task completion count
 - **WHEN** the active date has `3` done tasks out of `5` tasks (`open` + `done`)

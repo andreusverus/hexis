@@ -104,7 +104,7 @@ fn rect(work: &WorkArea, placement: &PlacementConfig, scale: f64, logical_w: f64
 }
 
 pub fn compute_pill_rect(work: &WorkArea, placement: &PlacementConfig, scale: f64) -> WindowRect {
-    rect(work, placement, scale, 28.0, 84.0)
+    rect(work, placement, scale, 36.0, 84.0)
 }
 
 pub fn compute_drawer_rect(work: &WorkArea, placement: &PlacementConfig, scale: f64) -> WindowRect {
@@ -255,9 +255,9 @@ mod tests {
     #[test]
     fn pill_right_edge() {
         let r = compute_pill_rect(&work(), &cfg(EdgeSide::Right, 50.0), 1.0);
-        assert_eq!(r.width, 28);
+        assert_eq!(r.width, 36);
         assert_eq!(r.height, 84);
-        assert_eq!(r.x, 1920 - 28);
+        assert_eq!(r.x, 1920 - 36);
         assert_eq!(r.y, (1040 - 84) / 2);
     }
 
@@ -286,11 +286,11 @@ mod tests {
     #[test]
     fn dpi_scaling() {
         let r = compute_pill_rect(&work(), &cfg(EdgeSide::Right, 0.0), 2.0);
-        assert_eq!((r.width, r.height, r.x), (56, 168, 1864));
+        assert_eq!((r.width, r.height, r.x), (72, 168, 1848));
         let tall = WorkArea { left: 0, top: 0, right: 3840, bottom: 2160 };
         let d = compute_drawer_rect(&tall, &cfg(EdgeSide::Left, 0.0), 2.0);
         assert_eq!((d.width, d.height), (728, 1360));
-        assert_eq!(compute_pill_rect(&work(), &cfg(EdgeSide::Right, 0.0), 0.0).width, 28);
+        assert_eq!(compute_pill_rect(&work(), &cfg(EdgeSide::Right, 0.0), 0.0).width, 36);
     }
 
     #[test]

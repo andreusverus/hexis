@@ -57,7 +57,7 @@ export function PillApp() {
       onClick={() => {
         void invoke("open_drawer").catch(() => undefined);
       }}
-      className={`relative flex h-[84px] w-[28px] cursor-pointer flex-col items-center justify-center gap-2 border border-border-subtle bg-bg-base text-text-primary opacity-[0.72] transition-opacity duration-150 hover:opacity-100 focus:outline-none ${
+      className={`relative flex h-[84px] w-[36px] cursor-pointer flex-col items-center justify-center gap-2 border border-border-subtle bg-bg-base px-1 text-text-primary opacity-[0.72] transition-opacity duration-150 hover:opacity-100 focus:outline-none ${
         isRight ? "rounded-l-[10px] border-r-0" : "rounded-r-[10px] border-l-0"
       }`}
     >
@@ -69,7 +69,7 @@ export function PillApp() {
         <span className="h-[2px] w-[2px] rounded-full bg-text-muted" />
         <span className="h-[2px] w-[2px] rounded-full bg-text-muted" />
       </span>
-      <span className="font-mono text-[12px] leading-none text-text-primary">
+      <span className="font-mono text-[11px] leading-none whitespace-nowrap text-text-primary">
         {stats.done}/{stats.total}
       </span>
     </button>

@@ -39,7 +39,6 @@ function getSymbol(node: EntryNode): string {
   if (node.status === "done") {
     return node.entry_type === "task" || node.entry_type === "priority" ? "☑" : "×";
   }
-  if (node.status === "scheduled") return "<";
   if (node.entry_type === "priority") return "*";
   if (node.entry_type === "inspiration") return "!";
   if (node.entry_type === "event") return "📅";
@@ -301,7 +300,7 @@ export function EntryRow({
           disabled={!canToggleTask}
           aria-label={canToggleTask ? (isDone ? "Mark task open" : "Mark task done") : undefined}
           onClick={() => canToggleTask && void toggleDone(node.id)}
-          className={`mt-[1px] w-[18px] shrink-0 text-center font-mono text-[15px] leading-[1.35] select-none focus:outline-none ${
+          className={`mt-[1px] w-[18px] shrink-0 text-center font-mono text-[var(--font-entry-size)] leading-[1.35] select-none focus:outline-none ${
             canToggleTask ? "cursor-pointer hover:text-accent-blue" : "cursor-default"
           } ${
             isMuted || parentDone
@@ -313,7 +312,7 @@ export function EntryRow({
                   : "text-text-primary"
           }`}
         >
-          {node.status !== "done" && node.status !== "scheduled" && node.entry_type === "event" ? (
+          {node.status !== "done" && node.entry_type === "event" ? (
             <Calendar size={13} strokeWidth={1.75} className="inline-block align-[-2px]" />
           ) : (
             getSymbol(node)
@@ -333,7 +332,7 @@ export function EntryRow({
             onKeyDown={handleEditKeyDown}
             onBlur={() => commitEdit(false)}
             aria-label="Edit entry content"
-            className="min-w-0 flex-1 resize-none overflow-hidden border-b border-accent-blue bg-transparent px-0 text-[15px] leading-[1.45] text-text-primary focus:outline-none"
+            className="min-w-0 flex-1 resize-none overflow-hidden border-b border-accent-blue bg-transparent px-0 text-[var(--font-entry-size)] leading-[1.45] text-text-primary focus:outline-none"
           />
         ) : (
           <div className="min-w-0 flex-1">
@@ -342,7 +341,7 @@ export function EntryRow({
                 setDraft(node.content);
                 setEditing(true);
               }}
-              className={`cursor-text break-words text-[15px] leading-[1.45] ${
+              className={`cursor-text break-words text-[var(--font-entry-size)] leading-[1.45] ${
                 node.content.length > 70 && !textExpanded
                   ? "line-clamp-2 overflow-hidden"
                   : "block"
@@ -381,8 +380,8 @@ export function EntryRow({
           {canMigrate && (
             <button
               type="button"
-              title="Move to tomorrow"
-              aria-label="Move to tomorrow"
+              title={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}
+              aria-label={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}
               onClick={() => {
                 setTargetDate(migrateBounds.defaultDate);
                 setActivePopover(isMigrateOpen ? null : node.id);

@@ -40,7 +40,7 @@ describe("dates", () => {
     expect(formatHeaderDate("2026-01-05")).toBe("MON · JAN 5");
   });
 
-  it("resolves migrate bounds: tomorrow default, min=tomorrow on today/future, min=today on past", () => {
+  it("resolves migrate bounds: tomorrow default on today/future, today default on past", () => {
     expect(resolveMigrateBounds("2026-12-14", "2026-12-14")).toEqual({
       minDate: "2026-12-15",
       defaultDate: "2026-12-15",
@@ -55,7 +55,7 @@ describe("dates", () => {
     });
     expect(resolveMigrateBounds("2026-12-13", "2026-12-14")).toEqual({
       minDate: "2026-12-14",
-      defaultDate: "2026-12-15",
+      defaultDate: "2026-12-14",
       quickLabel: "Today",
       quickDate: "2026-12-14",
     });

@@ -92,16 +92,11 @@ describe("toggleDone and stats", () => {
     expect(last()).toEqual({ done: 0, total: 2 });
   });
 
-  it("keeps reporting today's stats while viewing another date or collection", async () => {
+  it("keeps reporting today's stats while viewing another date", async () => {
     await s().addEntry("today task");
     await s().shiftDate(-1);
     await s().addEntry("yesterday task");
     expect(s().tree.map((n) => n.content)).toEqual(["yesterday task"]);
-    expect(last()).toEqual({ done: 0, total: 1 });
-
-    await s().setView("inbox");
-    await s().addEntry("brain dump");
-    expect(s().tree.map((n) => n.content)).toEqual(["brain dump"]);
     expect(last()).toEqual({ done: 0, total: 1 });
   });
 });
@@ -263,5 +258,25 @@ describe("habits", () => {
     await s().updateHabitsFrequency([a.id, b.id], 65); // Sun+Sat; TODAY is Monday
     expect(s().habits).toEqual([]);
     expect(s().allHabits.map((h) => h.frequency_mask)).toEqual([65, 65]);
+  });
+
+  it("tracks yesterdayOpenCount only when viewing today", async () => {
+    expect(s().yesterdayOpenCount).toBe(0);
+    await s().shiftDate(-1);
+    const openTask = await s().addEntry("yesterday open");
+    const doneTask = await s().addEntry("yesterday done");
+    await s().toggleDone(doneTask!.id);
+    await s().addEntry("- yesterday note");
+    expect(s().yesterdayOpenCount).toBe(0); // not on today
+
+    await s().setView("daily", TODAY);
+    expect(s().yesterdayOpenCount).toBe(1);
+
+    await s().shiftDate(1);
+    expect(s().yesterdayOpenCount).toBe(0);
+
+    await s().setView("daily", TODAY);
+    await s().migrate(openTask!.id, TODAY);
+    expect(s().yesterdayOpenCount).toBe(0);
   });
 });

@@ -73,7 +73,7 @@ describe("resolveDropNeighbors", () => {
 });
 
 describe("countTreeTasks", () => {
-  it("counts open and done tasks recursively while ignoring notes, events, migrated, and scheduled", () => {
+  it("counts open and done tasks recursively while ignoring notes, events, and migrated", () => {
     const tree: EntryNode[] = [
       makeNode({
         id: "t1",
@@ -84,7 +84,6 @@ describe("countTreeTasks", () => {
         ],
       }),
       makeNode({ id: "t2", status: "migrated" }),
-      makeNode({ id: "t3", status: "scheduled" }),
       makeNode({ id: "e1", entry_type: "event", status: "open" }),
       makeNode({ id: "i1", entry_type: "inspiration", status: "open" }),
       makeNode({ id: "p1", entry_type: "priority", status: "open" }),

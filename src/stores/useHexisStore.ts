@@ -30,6 +30,8 @@ export interface HexisState {
   habits: HabitWithStatus[];
   /** All active habits in display order, regardless of weekday schedule (Habit Manager). */
   allHabits: Habit[];
+  /** Open task/priority count on yesterday, populated only when viewing Today. */
+  yesterdayOpenCount: number;
   /** Subtree removed by the last delete, kept for undo. */
   lastDeleted: Entry[] | null;
   /** Habit IDs removed by the last habit delete, kept for undo. */
@@ -52,7 +54,6 @@ export interface HexisState {
   reorder(id: string, prevId: string | null, nextId: string | null): Promise<void>;
   migrate(id: string, targetDate: string): Promise<void>;
   unmigrate(id: string): Promise<void>;
-  schedule(id: string, targetMonth: string | null): Promise<void>;
   toggleHabit(id: string): Promise<void>;
   createHabit(input: NewHabit): Promise<Habit>;
   updateHabit(id: string, patch: HabitPatch): Promise<void>;
@@ -81,13 +82,17 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
     const sync = async () => {
       const d = need();
       const { collection, date } = get();
-      const [tree, habits, allHabits, stats] = await Promise.all([
+      const todayStr = d.today();
+      const isViewingToday = collection === "daily" && date === todayStr;
+      const [tree, habits, allHabits, stats, yStats] = await Promise.all([
         d.entries.tree(collection, viewKey(collection, date)),
         d.habits.listForDate(date),
         d.habits.listAllActive(),
-        d.entries.taskStats(d.today()),
+        d.entries.taskStats(todayStr),
+        isViewingToday ? d.entries.taskStats(addDays(todayStr, -1)) : Promise.resolve(null),
       ]);
-      set({ tree, habits, allHabits });
+      const yesterdayOpenCount = yStats ? Math.max(0, yStats.total - yStats.done) : 0;
+      set({ tree, habits, allHabits, yesterdayOpenCount });
       await d.emitStats(stats);
     };
     const mutate = (fn: (d: HexisDeps) => Promise<unknown>) => async () => {
@@ -102,6 +107,7 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       tree: [],
       habits: [],
       allHabits: [],
+      yesterdayOpenCount: 0,
       lastDeleted: null,
       lastDeletedHabits: null,
 
@@ -204,7 +210,6 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       reorder: (id, prevId, nextId) => mutate((d) => d.entries.reorder(id, prevId, nextId))(),
       migrate: (id, targetDate) => mutate((d) => d.entries.migrate(id, targetDate))(),
       unmigrate: (id) => mutate((d) => d.entries.unmigrate(id))(),
-      schedule: (id, targetMonth) => mutate((d) => d.entries.schedule(id, targetMonth))(),
       toggleHabit: (id) => mutate((d) => d.habits.toggle(id, get().date))(),
 
       async createHabit(input) {

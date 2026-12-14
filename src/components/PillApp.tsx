@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { applyAppearance, loadSettings, type FontSizeId, type ThemeId } from "../lib/settings";
 
 type EdgeSide = "left" | "right";
 
@@ -19,6 +20,7 @@ export function PillApp() {
   const isRight = edge === "right";
 
   useEffect(() => {
+    void loadSettings();
     let cancelled = false;
     const unlisteners: Array<() => void> = [];
     const track = (promise: Promise<() => void>) => {
@@ -26,6 +28,12 @@ export function PillApp() {
         .then((unlisten) => (cancelled ? unlisten() : unlisteners.push(unlisten)))
         .catch(() => undefined);
     };
+
+    track(
+      listen<{ theme: ThemeId; fontSize: FontSizeId }>("settings:updated", (event) => {
+        applyAppearance(event.payload);
+      }),
+    );
 
     track(
       listen<StatsPayload>("stats:updated", (event) => {

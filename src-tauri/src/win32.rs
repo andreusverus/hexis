@@ -114,20 +114,59 @@ pub fn compute_drawer_rect(work: &WorkArea, placement: &PlacementConfig, scale: 
     rect(work, placement, scale, 364.0, logical_h)
 }
 
+pub fn snap_placement_for_rect(
+    monitors: &[MonitorInfo],
+    window_x: i32,
+    window_y: i32,
+    window_w: i32,
+    window_h: i32,
+) -> Option<PlacementConfig> {
+    if monitors.is_empty() {
+        return None;
+    }
+    let cx = window_x + window_w / 2;
+    let cy = window_y + window_h / 2;
+    let monitor = monitors
+        .iter()
+        .find(|m| {
+            cx >= m.work_area.left
+                && cx < m.work_area.right
+                && cy >= m.work_area.top
+                && cy < m.work_area.bottom
+        })
+        .or_else(|| {
+            monitors.iter().min_by_key(|m| {
+                let mx = (m.work_area.left + m.work_area.right) / 2;
+                let my = (m.work_area.top + m.work_area.bottom) / 2;
+                let dx = (cx - mx) as i64;
+                let dy = (cy - my) as i64;
+                dx * dx + dy * dy
+            })
+        })?;
+    let work = monitor.work_area;
+    let mid_x = (work.left + work.right) / 2;
+    let edge = if cx < mid_x { EdgeSide::Left } else { EdgeSide::Right };
+    Some(PlacementConfig { monitor_index: monitor.index, edge, offset_y_percent: 50.0 }.clamped())
+}
+
 #[cfg(target_os = "windows")]
-pub fn apply_tool_window_style(hwnd: isize) {
+pub fn apply_tool_window_style(hwnd: isize, no_activate: bool) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Dwm::{
         DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
         DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW,
     };
     let hwnd = HWND(hwnd as *mut std::ffi::c_void);
     unsafe {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-        let new_style = (style | WS_EX_TOOLWINDOW.0) & !WS_EX_APPWINDOW.0;
+        let mut new_style = (style | WS_EX_TOOLWINDOW.0) & !WS_EX_APPWINDOW.0;
+        if no_activate {
+            new_style |= WS_EX_NOACTIVATE.0;
+        }
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style as isize);
 
         let no_round = DWMWCP_DONOTROUND.0 as u32;
@@ -148,7 +187,7 @@ pub fn apply_tool_window_style(hwnd: isize) {
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn apply_tool_window_style(_hwnd: isize) {}
+pub fn apply_tool_window_style(_hwnd: isize, _no_activate: bool) {}
 
 #[cfg(target_os = "windows")]
 pub fn current_foreground_hwnd() -> Option<isize> {
@@ -165,10 +204,18 @@ pub fn current_foreground_hwnd() -> Option<isize> {
 #[cfg(target_os = "windows")]
 pub fn restore_foreground_hwnd(hwnd: isize) {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        IsIconic, IsWindow, SetForegroundWindow, ShowWindow, SW_RESTORE,
+    };
     let hwnd = HWND(hwnd as *mut std::ffi::c_void);
     if !hwnd.0.is_null() {
         unsafe {
+            if !IsWindow(hwnd).as_bool() {
+                return;
+            }
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
             let _ = SetForegroundWindow(hwnd);
         }
     }
@@ -302,5 +349,22 @@ mod tests {
         assert_eq!(resolve_monitor(&monitors, 9).unwrap().index, 1);
         assert_eq!(resolve_monitor(&monitors, 0).unwrap().index, 0);
         assert!(resolve_monitor(&[], 0).is_none());
+    }
+
+    #[test]
+    fn snap_placement_chooses_left_or_right_edge() {
+        let monitors = vec![MonitorInfo {
+            index: 0,
+            name: "Primary".into(),
+            work_area: work(),
+            is_primary: true,
+        }];
+        let left = snap_placement_for_rect(&monitors, 100, 180, 364, 680).unwrap();
+        assert_eq!(left.edge, EdgeSide::Left);
+        assert_eq!(left.offset_y_percent, 50.0);
+
+        let right = snap_placement_for_rect(&monitors, 1400, 0, 364, 680).unwrap();
+        assert_eq!(right.edge, EdgeSide::Right);
+        assert_eq!(right.offset_y_percent, 50.0);
     }
 }

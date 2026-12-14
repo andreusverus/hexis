@@ -47,15 +47,15 @@ describe("create / get / update", () => {
     expect(await repo.update(a.id, {})).toEqual(a);
   });
 
-  it("returns an assembled tree for a date and keeps inbox separate", async () => {
+  it("returns an assembled tree for a date and keeps other dates separate", async () => {
     const p = await add("p");
     await add("c", p.id);
-    await repo.create({ collection: "inbox", log_date: null, content: "idea" });
+    await repo.create({ log_date: "2026-12-15", content: "other day" });
     const tree = await repo.tree("daily", D);
     expect(tree).toHaveLength(1);
     expect(tree[0].children.map((c) => c.content)).toEqual(["c"]);
-    const inbox = await repo.tree("inbox", null);
-    expect(inbox.map((n) => n.content)).toEqual(["idea"]);
+    const other = await repo.tree("daily", "2026-12-15");
+    expect(other.map((n) => n.content)).toEqual(["other day"]);
   });
 });
 
@@ -156,7 +156,7 @@ describe("indent / outdent", () => {
   });
 });
 
-describe("migrate (>) and schedule (<)", () => {
+describe("migrate (>)", () => {
   it("migrates an open task flat to the target date and marks the source", async () => {
     const src = await repo.create({ log_date: D, content: "task", entry_type: "priority" });
     const out = await repo.migrate(src.id, "2026-12-15");
@@ -227,28 +227,6 @@ describe("migrate (>) and schedule (<)", () => {
     await expect(repo.migrate(src.id, "2026-12-15")).rejects.toThrow();
     const count = await db.select<{ n: number }>("SELECT COUNT(*) AS n FROM entries");
     expect(count[0].n).toBe(1);
-  });
-
-  it("schedules to a future month, preserving type", async () => {
-    const ev = await repo.create({ log_date: D, content: "conf", entry_type: "event" });
-    const out = await repo.schedule(ev.id, "2027-01");
-    expect(out).toMatchObject({
-      collection: "future", log_date: "2027-01", parent_id: null, entry_type: "event",
-      status: "open", origin_entry_id: ev.id,
-    });
-    expect(await repo.get(ev.id)).toMatchObject({ status: "scheduled", migrated_to_id: out.id });
-  });
-
-  it("schedules to undated future log", async () => {
-    const t = await add("someday");
-    const out = await repo.schedule(t.id, null);
-    expect(out).toMatchObject({ collection: "future", log_date: null });
-  });
-
-  it("migrates inbox items to a daily date via scheduling-free path", async () => {
-    const inbox = await repo.create({ collection: "inbox", log_date: null, content: "idea" });
-    const out = await repo.migrate(inbox.id, D);
-    expect(out).toMatchObject({ collection: "daily", log_date: D });
   });
 });
 

@@ -70,11 +70,9 @@ Hexis supports the complete classic Bullet Journal symbol vocabulary:
   - Drag-and-drop (or `Alt + Up/Down`) to reorder entries within siblings.
   - `Delete` / `Backspace` or trash button removes the entry with a brief, non-intrusive bottom **Undo** toast (`5s` window, `Ctrl + Z`).
 
-### 3.2 Collections (MVP)
-Compact view switcher in the drawer header (3 tabs/icons):
-1. **Daily Log** (default) — Date header (`MON · DEC 14`) with prev/next day arrows and quick "Today" jump.
-2. **Inbox / Brain Dump** — Undated rapid capture list for raw ideas/tasks not yet assigned to a specific day. Items can be migrated (`>`) into Today or scheduled (`<`) to Future Log.
-3. **Future Log** — Lightweight list grouped by upcoming months (or undated future bucket) for `<` Scheduled items and future events/tasks.
+### 3.2 Daily Log & Settings (MVP)
+1. **Daily Log** (primary view) — Date header (`MON · DEC 14`) with prev/next day arrows and quick "Today" jump.
+2. **Settings Drawer** — Slide-over panel opened via header gear icon for window edge (`Left`/`Right`), monitor selector, launch-on-boot toggle, customizable global & habits hotkeys, `S`/`M`/`L` font sizes, and curated 3-color tricolor themes.
 
 ### 3.3 Daily Habits (MVP)
 - **Nested Habits Slide-Over Drawer:** Kept separate from the main todo list so the Daily Log stays uncluttered all day. Opened via the footer `x/y habits` trigger or `Alt + H` (`Esc` closes back to the log) for calm end-of-day check-ins.

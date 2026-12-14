@@ -94,9 +94,7 @@ export function createEntriesRepo(db: DbClient) {
 
   async function carryOver(
     id: string,
-    status: "migrated" | "scheduled",
-    collection: CollectionType,
-    log_date: string | null,
+    log_date: string,
     check: (e: Entry) => string | null,
   ): Promise<Entry> {
     return db.transaction(async (tx) => {
@@ -107,7 +105,7 @@ export function createEntriesRepo(db: DbClient) {
       if (problem) throw new Error(problem);
 
       const idMap = new Map<string, string>();
-      const rootOrder = await nextRootOrder(tx, collection, log_date);
+      const rootOrder = await nextRootOrder(tx, "daily", log_date);
       let rootCreated: Entry | null = null;
 
       for (const item of subtree) {
@@ -121,9 +119,9 @@ export function createEntriesRepo(db: DbClient) {
         await tx.execute(
           `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type, status,
                                 is_collapsed, content, origin_entry_id, completed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, 'daily', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            newId, collection, log_date, newParentId, newSortOrder, item.entry_type, newStatus,
+            newId, log_date, newParentId, newSortOrder, item.entry_type, newStatus,
             item.is_collapsed, item.content, item.id, newStatus === "done" ? item.completed_at : null,
           ],
         );
@@ -131,8 +129,8 @@ export function createEntriesRepo(db: DbClient) {
 
         if (item.status === "open") {
           await tx.execute(
-            `UPDATE entries SET status = ?, migrated_to_id = ?, updated_at = ${NOW} WHERE id = ?`,
-            [status, newId, item.id],
+            `UPDATE entries SET status = 'migrated', migrated_to_id = ?, updated_at = ${NOW} WHERE id = ?`,
+            [newId, item.id],
           );
         }
       }
@@ -257,7 +255,7 @@ export function createEntriesRepo(db: DbClient) {
 
     /** Manual `>`: copy an open task/priority (and its subtree) to `targetDate` and mark open sources migrated. */
     migrate(id: string, targetDate: string): Promise<Entry> {
-      return carryOver(id, "migrated", "daily", targetDate, (e) =>
+      return carryOver(id, targetDate, (e) =>
         (e.entry_type !== "task" && e.entry_type !== "priority") || e.status !== "open"
           ? "Only open tasks can be migrated"
           : null,
@@ -282,13 +280,6 @@ export function createEntriesRepo(db: DbClient) {
           }
         }
       });
-    },
-
-    /** Manual `<`: copy an open entry to the Future Log (`YYYY-MM` or null) and mark the source scheduled. */
-    schedule(id: string, targetMonth: string | null): Promise<Entry> {
-      return carryOver(id, "scheduled", "future", targetMonth, (e) =>
-        e.status !== "open" ? "Only open entries can be scheduled" : null,
-      );
     },
 
     /** Done/total of tasks (and priorities) on a daily date (drives the pill progress). */

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type TransitionEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+  type TransitionEvent,
+} from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Pin, X } from "lucide-react";
@@ -16,6 +24,7 @@ interface PlacementPayload {
 
 interface DrawerShellProps {
   headerCenter?: ReactNode;
+  headerActions?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
 }
@@ -24,13 +33,23 @@ function invokeQuietly(command: string, args?: Record<string, unknown>) {
   void invoke(command, args).catch(() => undefined);
 }
 
-export function DrawerShell({ headerCenter, children, footer }: DrawerShellProps) {
+export function DrawerShell({ headerCenter, headerActions, children, footer }: DrawerShellProps) {
   const [edge, setEdge] = useState<EdgeSide>("right");
   const [pinned, setPinned] = useState(false);
   const [cardVisible, setCardVisible] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number[]>([]);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+    moved: boolean;
+    inFlight: boolean;
+  } | null>(null);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current !== null) {
@@ -127,6 +146,54 @@ export function DrawerShell({ headerCenter, children, footer }: DrawerShellProps
     invokeQuietly("set_pinned", { pinned: next });
   };
 
+  const handleHeaderPointerDown = (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button, input, a")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.screenX,
+      startY: e.screenY,
+      offsetX: e.screenX - window.screenX,
+      offsetY: e.screenY - window.screenY,
+      moved: false,
+      inFlight: false,
+    };
+  };
+
+  const handleHeaderPointerMove = (e: PointerEvent<HTMLElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    if (!d.moved) {
+      if (Math.hypot(e.screenX - d.startX, e.screenY - d.startY) < 4) return;
+      d.moved = true;
+      setDragging(true);
+    }
+    if (d.inFlight) return;
+    d.inFlight = true;
+    void invoke("drag_drawer", {
+      x: e.screenX - d.offsetX,
+      y: e.screenY - d.offsetY,
+    })
+      .catch(() => undefined)
+      .finally(() => {
+        if (dragRef.current) dragRef.current.inFlight = false;
+      });
+  };
+
+  const endHeaderDrag = (e: PointerEvent<HTMLElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (d.moved) {
+      invokeQuietly("snap_drawer");
+    }
+  };
+
   const isRight = edge === "right";
 
   return (
@@ -146,12 +213,21 @@ export function DrawerShell({ headerCenter, children, footer }: DrawerShellProps
         }}
         className="flex h-full w-[340px] flex-col overflow-hidden rounded-[12px] border border-border-subtle bg-bg-base text-text-primary shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
       >
-        <header className="flex h-[44px] shrink-0 items-center justify-between border-b border-border-subtle px-3">
+        <header
+          onPointerDown={handleHeaderPointerDown}
+          onPointerMove={handleHeaderPointerMove}
+          onPointerUp={endHeaderDrag}
+          onPointerCancel={endHeaderDrag}
+          className={`flex h-[44px] shrink-0 select-none items-center justify-between border-b border-border-subtle px-3 ${
+            dragging ? "cursor-grabbing" : "cursor-grab"
+          }`}
+        >
           <span className="font-mono text-[13px] font-medium tracking-wide uppercase text-accent-blue">
             HEXIS
           </span>
           {headerCenter}
           <span className="flex items-center gap-1">
+            {headerActions}
             <button
               type="button"
               aria-label={pinned ? "Unpin drawer" : "Pin drawer"}

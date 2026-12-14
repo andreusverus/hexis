@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::win32::{
-    compute_drawer_rect, compute_pill_rect, enumerate_monitors, resolve_monitor, EdgeSide,
-    MonitorInfo, PlacementConfig, WorkArea,
+    compute_drawer_rect, compute_pill_rect, enumerate_monitors, resolve_monitor,
+    snap_placement_for_rect, EdgeSide, MonitorInfo, PlacementConfig, WorkArea,
 };
 
 pub const BLUR_DEBOUNCE: Duration = Duration::from_millis(120);
@@ -17,6 +17,7 @@ pub struct DrawerState {
     pub is_closing: bool,
     pub is_pinned: bool,
     pub placement: PlacementConfig,
+    pub global_shortcut: String,
     opened_at: Option<Instant>,
     pub prev_foreground_hwnd: Option<isize>,
 }
@@ -28,6 +29,7 @@ impl Default for DrawerState {
             is_closing: false,
             is_pinned: false,
             placement: PlacementConfig::default(),
+            global_shortcut: "Alt+Q".to_string(),
             opened_at: None,
             prev_foreground_hwnd: None,
         }
@@ -76,6 +78,14 @@ impl DrawerState {
     }
     pub fn reset_placement(&mut self) {
         self.placement = PlacementConfig::default();
+    }
+    pub fn set_global_shortcut_name(&mut self, shortcut: String) -> Result<(), String> {
+        let trimmed = shortcut.trim();
+        if trimmed.is_empty() {
+            return Err("Shortcut cannot be empty".to_string());
+        }
+        self.global_shortcut = trimmed.to_string();
+        Ok(())
     }
 }
 
@@ -133,7 +143,11 @@ pub fn open_drawer_inner(app: &AppHandle, state: &AppState) -> Result<(), String
     let drawer_hwnd = app
         .get_webview_window("drawer")
         .and_then(|w| w.hwnd().ok().map(|h| h.0 as isize));
-    let fg_hwnd = crate::win32::current_foreground_hwnd().filter(|&h| Some(h) != drawer_hwnd);
+    let pill_hwnd = app
+        .get_webview_window("pill")
+        .and_then(|w| w.hwnd().ok().map(|h| h.0 as isize));
+    let fg_hwnd = crate::win32::current_foreground_hwnd()
+        .filter(|&h| Some(h) != drawer_hwnd && Some(h) != pill_hwnd);
     let payload = {
         let mut s = lock(state)?;
         if !s.is_open {
@@ -234,6 +248,87 @@ pub fn update_placement(
 }
 
 #[tauri::command]
+pub fn set_global_shortcut(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    shortcut: String,
+) -> Result<(), String> {
+    let next = shortcut.trim().to_string();
+    if next.is_empty() {
+        return Err("Shortcut cannot be empty".to_string());
+    }
+    let prev = lock(&state)?.global_shortcut.clone();
+    if prev.eq_ignore_ascii_case(&next) {
+        return Ok(());
+    }
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_global_shortcut::GlobalShortcutExt;
+        let gs = app.global_shortcut();
+        let _ = gs.unregister(prev.as_str());
+        if let Err(e) = gs.register(next.as_str()) {
+            let _ = gs.register(prev.as_str());
+            return Err(format!("Failed to register {next}: {e}"));
+        }
+    }
+    lock(&state)?.set_global_shortcut_name(next)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_launch_on_boot(app: AppHandle, enabled: bool) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        let mgr = app.autolaunch();
+        let res = if enabled { mgr.enable() } else { mgr.disable() };
+        res.map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_launch_on_boot(app: AppHandle) -> Result<bool, String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        return app.autolaunch().is_enabled().map_err(|e| e.to_string());
+    }
+    #[cfg(not(desktop))]
+    Ok(false)
+}
+
+#[tauri::command]
+pub fn drag_drawer(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+    if let Some(drawer) = app.get_webview_window("drawer") {
+        drawer
+            .set_position(tauri::LogicalPosition { x, y })
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn snap_drawer(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let Some(drawer) = app.get_webview_window("drawer") else {
+        return Ok(());
+    };
+    let pos = drawer.outer_position().map_err(|e| e.to_string())?;
+    let size = drawer.outer_size().map_err(|e| e.to_string())?;
+    let monitors = enumerate_monitors();
+    if let Some(next) = snap_placement_for_rect(
+        &monitors,
+        pos.x,
+        pos.y,
+        size.width as i32,
+        size.height as i32,
+    ) {
+        lock(&state)?.set_placement(next);
+    }
+    apply_placement(&app, &state)
+}
+
+#[tauri::command]
 pub fn get_monitors() -> Result<Vec<MonitorInfo>, String> {
     let monitors = enumerate_monitors();
     if monitors.is_empty() {
@@ -301,5 +396,15 @@ mod tests {
         });
         s.reset_placement();
         assert_eq!(s.placement, PlacementConfig::default());
+    }
+
+    #[test]
+    fn global_shortcut_validation_and_default() {
+        let mut s = DrawerState::default();
+        assert_eq!(s.global_shortcut, "Alt+Q");
+        assert!(s.set_global_shortcut_name("  ".into()).is_err());
+        assert_eq!(s.global_shortcut, "Alt+Q");
+        assert!(s.set_global_shortcut_name(" Ctrl+Shift+H ".into()).is_ok());
+        assert_eq!(s.global_shortcut, "Ctrl+Shift+H");
     }
 }

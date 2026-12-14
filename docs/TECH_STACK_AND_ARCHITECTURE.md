@@ -96,14 +96,13 @@ hexis/
 │   │   └── useHexisStore.ts     # Zustand UI & data state
 │   └── components/
 │       ├── PillApp.tsx          # Minimal edge tab UI
-│       ├── DrawerShell.tsx      # Outer animated 340px card + header/footer
-│       ├── CollectionTabs.tsx   # Daily / Inbox / Future switcher
+│       ├── DrawerShell.tsx      # Outer animated 340px card + draggable header/footer
 │       ├── DateNav.tsx          # MON · DEC 14 + prev/next/today
 │       ├── HabitsDrawer.tsx     # Nested slide-over daily habits check-in & manager
 │       ├── EntryTree.tsx        # Recursive multi-level nested bullet list
 │       ├── EntryRow.tsx         # Signifier toggle, inline edit, nest/migrate actions
 │       ├── QuickInputBar.tsx    # Bottom auto-focused smart input
-│       ├── SettingsPanel.tsx    # Inline minimal settings (edge, monitor, autostart)
+│       ├── SettingsDrawer.tsx   # Slide-over settings (edge, monitor, autostart, hotkeys, font, themes)
 │       └── UndoToast.tsx        # 5-second delete undo bar
 └── src-tauri/
     ├── Cargo.toml

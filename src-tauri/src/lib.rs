@@ -19,6 +19,11 @@ pub fn run() {
             commands::toggle_drawer,
             commands::set_pinned,
             commands::update_placement,
+            commands::drag_drawer,
+            commands::snap_drawer,
+            commands::set_global_shortcut,
+            commands::set_launch_on_boot,
+            commands::get_launch_on_boot,
             commands::get_monitors,
         ]);
 
@@ -53,11 +58,48 @@ pub fn run() {
                     let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
                     #[cfg(target_os = "windows")]
                     match window.hwnd() {
-                        Ok(hwnd) => win32::apply_tool_window_style(hwnd.0 as isize),
+                        Ok(hwnd) => win32::apply_tool_window_style(hwnd.0 as isize, label == "pill"),
                         Err(e) => eprintln!("Failed to get HWND for {label}: {e}"),
                     }
                 }
             }
+
+            let initial_shortcut = {
+                use tauri_plugin_store::StoreExt;
+                let mut shortcut = "Alt+Q".to_string();
+                if let Ok(store) = handle.store("settings.json") {
+                    if let Some(val) = store.get("settings") {
+                        let edge = match val.get("edge").and_then(|v| v.as_str()) {
+                            Some("left") => win32::EdgeSide::Left,
+                            _ => win32::EdgeSide::Right,
+                        };
+                        let monitor_index = val
+                            .get("monitorIndex")
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(0) as usize;
+                        let offset_y_percent = val
+                            .get("offsetYPercent")
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(50.0);
+                        if let Some(s_val) = val.get("globalShortcut").and_then(|v| v.as_str()) {
+                            let trimmed = s_val.trim();
+                            if !trimmed.is_empty() {
+                                shortcut = trimmed.to_string();
+                            }
+                        }
+                        let state = handle.state::<AppState>();
+                        if let Ok(mut guard) = state.0.lock() {
+                            guard.set_placement(win32::PlacementConfig {
+                                monitor_index,
+                                edge,
+                                offset_y_percent,
+                            });
+                            let _ = guard.set_global_shortcut_name(shortcut.clone());
+                        };
+                    }
+                }
+                shortcut
+            };
 
             {
                 let state = handle.state::<AppState>();
@@ -89,13 +131,13 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 use tauri_plugin_global_shortcut::GlobalShortcutExt;
-                if let Err(e) = handle.global_shortcut().register("Alt+Q") {
-                    eprintln!("Failed to register Alt+Q: {e}");
+                if let Err(e) = handle.global_shortcut().register(initial_shortcut.as_str()) {
+                    eprintln!("Failed to register {initial_shortcut}: {e}");
                 }
             }
 
             let open_item =
-                MenuItemBuilder::with_id("open", "Open Hexis (Alt+Q)").build(app)?;
+                MenuItemBuilder::with_id("open", "Open Hexis").build(app)?;
             let reset_item =
                 MenuItemBuilder::with_id("reset", "Reset Position").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;

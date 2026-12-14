@@ -127,6 +127,9 @@ function EntryBranch({
 export function EntryTree() {
   const tree = useHexisStore((s) => s.tree);
   const ready = useHexisStore((s) => s.ready);
+  const collection = useHexisStore((s) => s.collection);
+  const yesterdayOpenCount = useHexisStore((s) => s.yesterdayOpenCount);
+  const shiftDate = useHexisStore((s) => s.shiftDate);
   const [activePopover, setActivePopover] = useState<string | null>(null);
   const [addingChildForId, setAddingChildForId] = useState<string | null>(null);
   const [dragInfo, setDragInfo] = useState<DragInfo | null>(null);
@@ -140,16 +143,34 @@ export function EntryTree() {
     );
   }
 
+  const yesterdayBanner =
+    collection === "daily" && yesterdayOpenCount > 0 ? (
+      <button
+        type="button"
+        onClick={() => void shiftDate(-1)}
+        className="mb-2 flex w-full cursor-pointer items-center justify-between rounded-[6px] border border-border-subtle bg-bg-elevated px-2.5 py-1.5 text-left font-mono text-[12px] text-text-muted transition-colors hover:border-accent-blue/60 hover:text-text-primary focus:outline-none"
+      >
+        <span>
+          {yesterdayOpenCount} open {yesterdayOpenCount === 1 ? "task" : "tasks"} from yesterday
+        </span>
+        <span className="text-accent-blue">Review →</span>
+      </button>
+    ) : null;
+
   if (tree.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center px-3 text-center text-text-muted">
-        <span className="font-mono text-[13px]">No entries yet. Type below to log.</span>
+      <div className="flex flex-1 flex-col px-[10px] py-2">
+        {yesterdayBanner}
+        <div className="flex flex-1 items-center justify-center px-3 text-center text-text-muted">
+          <span className="font-mono text-[13px]">No entries yet. Type below to log.</span>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="flex-1 overflow-y-auto px-[10px] py-2">
+      {yesterdayBanner}
       <EntryBranch
         nodes={tree}
         depth={0}

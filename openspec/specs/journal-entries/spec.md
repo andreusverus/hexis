@@ -7,7 +7,7 @@ Provides Bullet Journal entry persistence, hierarchical nesting, fractional orde
 ## Requirements
 
 ### Requirement: Entry CRUD and tree assembly
-The journal repository SHALL create, read, update, and delete entries across `daily`, `inbox`, and `future` collections, and assemble flat rows for a collection/date into a multi-level tree ordered by `sort_order` ascending (with `created_at` ascending as tie-breaker).
+The journal repository SHALL create, read, update, and delete entries in the `daily` collection, and assemble flat rows for a daily date into a multi-level tree ordered by `sort_order` ascending (with `created_at` ascending as tie-breaker).
 
 #### Scenario: Multi-level tree assembly
 - **WHEN** entries for a date include top-level items, child items, and grandchild items
@@ -43,21 +43,6 @@ The journal repository SHALL support indenting an entry to become the last child
 - **WHEN** a nested entry is outdented
 - **THEN** its `parent_id` becomes its former parent's `parent_id` and its `sort_order` places it immediately after its former parent
 
-### Requirement: Atomic manual migration and scheduling
-The journal repository SHALL execute manual migration (`>`) to a target daily date and scheduling (`<`) to the Future Log inside atomic transactions that create a single new flat entry (`parent_id = NULL`, preserving `is_priority`, `is_inspiration`, `content`, and `origin_entry_id`) while marking only the source entry as `migrated` or `scheduled` with `migrated_to_id`.
-
-#### Scenario: Migrate task to target date
-- **WHEN** an open task is migrated to a target date
-- **THEN** a new open task is created on the target date with `parent_id = NULL` and `origin_entry_id` set to the source `id`, and the source entry is updated to `status = 'migrated'` and `migrated_to_id` set to the new `id`
-
-#### Scenario: Schedule entry to Future Log
-- **WHEN** an open entry is scheduled to a target month (or undated Future Log)
-- **THEN** a new open entry is created in `collection = 'future'` with `parent_id = NULL` and `origin_entry_id` set, and the source entry is updated to `status = 'scheduled'`
-
-#### Scenario: Parent entry migration leaves children in place
-- **WHEN** a parent entry with nested children is migrated
-- **THEN** only the parent entry is copied to the target date as a flat item and its children remain on the source date
-
 ### Requirement: Delete with subtree snapshot restore
 The journal repository SHALL return a pre-delete subtree snapshot when deleting an entry (with cascade delete of descendants) and SHALL restore the entire snapshot atomically on undo.
 
@@ -83,3 +68,14 @@ The input parser SHALL interpret optional leading signifier prefixes (`* ` for p
 #### Scenario: Empty content after prefixes
 - **WHEN** the user inputs `* -   ` with no remaining non-whitespace text
 - **THEN** the parser produces `content: ''` so callers can reject empty submissions
+
+### Requirement: Atomic manual migration
+The journal repository SHALL execute manual migration (`>`) to a target daily date inside an atomic transaction that copies the open subtree (`parent_id = NULL` on the root copy, preserving `entry_type`, `content`, and `origin_entry_id`) while marking open source entries as `migrated` with `migrated_to_id`.
+
+#### Scenario: Migrate task to target date
+- **WHEN** an open task is migrated to a target date
+- **THEN** a new open task is created on the target date with `parent_id = NULL` and `origin_entry_id` set to the source `id`, and the source entry is updated to `status = 'migrated'` and `migrated_to_id` set to the new `id`
+
+#### Scenario: Migrate nested subtree to target date
+- **WHEN** a parent entry with nested children is migrated
+- **THEN** the full subtree is copied to the target date with preserved parent links and open source items are marked `migrated`

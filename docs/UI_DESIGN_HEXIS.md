@@ -53,10 +53,10 @@ Define these exact tokens in `src/styles/tokens.css`:
 - **Border & Radius:** `1px solid #26292E`, `border-radius: 12px`, subtle elevation shadow (`0 12px 32px rgba(0, 0, 0, 0.45)`).
 
 #### Internal Vertical Stack (Top to Bottom)
-1. **Header (`44px` height, bottom hairline border):**
-   - Left: Collection switcher icons (`Daily` | `Inbox` | `Future`) — minimal 14px Lucide icons, active tab underlined/highlighted in `#2E7CF6`.
-   - Center (Daily view): `< MON · DEC 14 >` in `JetBrains Mono 11px` uppercase (`#E8E2D5`). Clicking date jumps back to Today.
-   - Right: **Pin toggle** (turns `#2E7CF6` when pinned) + **Close** icon.
+1. **Header (`44px` height, bottom hairline border, draggable to snap Left/Right):**
+   - Left: `HEXIS` wordmark (`JetBrains Mono 13px` uppercase).
+   - Center: `< MON · DEC 14 >` in `JetBrains Mono 11px` uppercase (`#E8E2D5`). Clicking date jumps back to Today.
+   - Right: **Settings gear** (`SettingsDrawer` slide-over), **Pin toggle** (turns `#2E7CF6` when pinned), and **Close** icon.
 2. **Rapid Bullet Log (Flex-1 scrollable body, `padding: 8px 10px`):**
    - Clean vertical list of `EntryRow` items.
    - **Nesting indentation:** `16px` per depth level with a subtle `1px solid #26292E` vertical guide line.

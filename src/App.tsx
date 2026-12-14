@@ -1,13 +1,21 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Settings } from "lucide-react";
 import { DateNav } from "./components/DateNav";
 import { DrawerShell } from "./components/DrawerShell";
 import { EntryTree } from "./components/EntryTree";
 import { HabitsDrawer } from "./components/HabitsDrawer";
 import { QuickInputBar } from "./components/QuickInputBar";
+import { SettingsDrawer } from "./components/SettingsDrawer";
 import { UndoToast } from "./components/UndoToast";
 import { countTreeTasks } from "./lib/entryReorder";
+import {
+  DEFAULT_SETTINGS,
+  loadSettings,
+  matchesShortcutEvent,
+  saveSettings,
+  type HexisSettings,
+} from "./lib/settings";
 import { useHexisStore } from "./stores/useHexisStore";
 
 export function App() {
@@ -15,39 +23,72 @@ export function App() {
   const tree = useHexisStore((s) => s.tree);
   const habits = useHexisStore((s) => s.habits);
   const [habitsOpen, setHabitsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<HexisSettings>(DEFAULT_SETTINGS);
 
   useEffect(() => {
     void useHexisStore.getState().init().catch((e) => console.error("Hexis init failed", e));
+    void loadSettings().then(setSettings);
   }, []);
 
-  // Reset nested Habits drawer on fresh drawer open so Alt+Q always lands on Quick-Input.
+  // Reset nested drawers on fresh drawer open so Alt+Q always lands on Quick-Input.
   useEffect(() => {
     let cancelled = false;
-    let unlisten: (() => void) | undefined;
-    listen("drawer:open", () => setHabitsOpen(false))
-      .then((fn) => {
-        if (cancelled) fn();
-        else unlisten = fn;
-      })
-      .catch(() => undefined);
+    const unlisteners: Array<() => void> = [];
+    const track = (promise: Promise<() => void>) => {
+      promise
+        .then((fn) => (cancelled ? fn() : unlisteners.push(fn)))
+        .catch(() => undefined);
+    };
+    track(
+      listen("drawer:open", () => {
+        setHabitsOpen(false);
+        setSettingsOpen(false);
+      }),
+    );
+    track(
+      listen<{ edge?: "left" | "right"; monitorIndex?: number; offsetYPercent?: number }>(
+        "placement:updated",
+        (event) => {
+          setSettings((prev) => {
+            const next: HexisSettings = {
+              ...prev,
+              edge: event.payload.edge === "left" || event.payload.edge === "right" ? event.payload.edge : prev.edge,
+              monitorIndex: typeof event.payload.monitorIndex === "number" ? event.payload.monitorIndex : prev.monitorIndex,
+              offsetYPercent:
+                typeof event.payload.offsetYPercent === "number" ? event.payload.offsetYPercent : prev.offsetYPercent,
+            };
+            void saveSettings(next);
+            return next;
+          });
+        },
+      ),
+    );
     return () => {
       cancelled = true;
-      unlisten?.();
+      unlisteners.forEach((fn) => fn());
     };
   }, []);
 
-  // Alt+H toggles the nested Habits check-in drawer in Daily view.
+  // Custom habits & settings shortcuts toggle their nested slide-over drawers.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "h") {
+      if (matchesShortcutEvent(settings.settingsShortcut, e)) {
+        e.preventDefault();
+        setHabitsOpen(false);
+        setSettingsOpen((open) => !open);
+        return;
+      }
+      if (matchesShortcutEvent(settings.habitsShortcut, e)) {
         if (useHexisStore.getState().collection !== "daily") return;
         e.preventDefault();
+        setSettingsOpen(false);
         setHabitsOpen((open) => !open);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [settings.habitsShortcut, settings.settingsShortcut]);
 
   const stats = countTreeTasks(tree);
   const habitsDone = habits.filter((h) => h.completedToday).length;
@@ -57,6 +98,24 @@ export function App() {
   return (
     <DrawerShell
       headerCenter={<DateNav />}
+      headerActions={
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Settings"
+          aria-expanded={settingsOpen}
+          title={`Settings (${settings.settingsShortcut})`}
+          onClick={() => {
+            setHabitsOpen(false);
+            setSettingsOpen((o) => !o);
+          }}
+          className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-bg-elevated focus:outline-none ${
+            settingsOpen ? "text-accent-blue" : "text-text-muted"
+          }`}
+        >
+          <Settings size={14} strokeWidth={1.75} />
+        </button>
+      }
       footer={
         <>
           <span className="flex items-center gap-2">
@@ -67,8 +126,11 @@ export function App() {
               <button
                 type="button"
                 aria-expanded={habitsOpen}
-                title="Daily habits (Alt+H)"
-                onClick={() => setHabitsOpen((o) => !o)}
+                title={`Daily habits (${settings.habitsShortcut})`}
+                onClick={() => {
+                  setSettingsOpen(false);
+                  setHabitsOpen((o) => !o);
+                }}
                 className={`flex h-[24px] cursor-pointer items-center gap-1 rounded-[6px] border px-2 font-mono text-[11px] transition-colors focus:outline-none ${
                   habitsOpen
                     ? "border-accent-blue bg-accent-blue-soft text-accent-blue"
@@ -88,7 +150,7 @@ export function App() {
               </button>
             )}
           </span>
-          <span>Alt+Q</span>
+          <span>{settings.globalShortcut}</span>
         </>
       }
     >
@@ -96,6 +158,12 @@ export function App() {
       <UndoToast />
       <QuickInputBar />
       {isDaily && <HabitsDrawer open={habitsOpen} onClose={() => setHabitsOpen(false)} />}
+      <SettingsDrawer
+        open={settingsOpen}
+        settings={settings}
+        onChange={setSettings}
+        onClose={() => setSettingsOpen(false)}
+      />
     </DrawerShell>
   );
 }

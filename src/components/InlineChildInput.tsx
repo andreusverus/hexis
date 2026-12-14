@@ -61,7 +61,7 @@ export function InlineChildInput({ parentId, onClose, onCreated }: InlineChildIn
     >
       <span className="w-[14px] shrink-0" />
       <span
-        className={`w-[18px] shrink-0 text-center font-mono text-[15px] leading-[1.35] select-none ${TYPE_COLOR[entryType]}`}
+        className={`w-[18px] shrink-0 text-center font-mono text-[var(--font-entry-size)] leading-[1.35] select-none ${TYPE_COLOR[entryType]}`}
       >
         {entryType === "event" ? (
           <Calendar size={13} strokeWidth={1.75} className="inline-block align-[-2px]" />
@@ -81,7 +81,7 @@ export function InlineChildInput({ parentId, onClose, onCreated }: InlineChildIn
         }}
         placeholder="Add nested item... (Esc to close)"
         aria-label="Add nested entry"
-        className="min-w-0 flex-1 border-b border-accent-blue bg-transparent px-0 text-[15px] leading-[1.45] text-text-primary placeholder:text-text-muted focus:outline-none"
+        className="min-w-0 flex-1 border-b border-accent-blue bg-transparent px-0 text-[var(--font-entry-size)] leading-[1.45] text-text-primary placeholder:text-text-muted focus:outline-none"
       />
     </form>
   );

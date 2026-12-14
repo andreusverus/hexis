@@ -102,7 +102,7 @@ Deleting an entry SHALL remove it immediately and show a non-intrusive bottom `U
 - **THEN** the deleted entry and its descendants are restored and the toast dismisses
 
 ### Requirement: Minimalist daily footer
-The drawer footer (`34px` height) SHALL display the active date's task completion counter (`done/total tasks`) and a bordered habit trigger button (`done/total habits`, counting only habits scheduled for the viewed date, which toggles the nested Habits drawer) in monospace text alongside the `Alt+Q` shortcut hint.
+The drawer footer (`34px` height) SHALL display the active date's task completion counter (`done/total tasks`) and a bordered habit trigger button (`done/total habits`, counting only habits scheduled for the viewed date, which toggles the nested Habits drawer) in monospace text alongside the active global drawer shortcut hint (default `Alt+Q`).
 
 #### Scenario: Footer reflects task completion count
 - **WHEN** the active date has `3` done tasks out of `5` tasks (`open` + `done`)
@@ -115,3 +115,7 @@ The drawer footer (`34px` height) SHALL display the active date's task completio
 #### Scenario: Footer habit counter follows the viewed date
 - **WHEN** the user navigates to another date with a different habit schedule
 - **THEN** the habit counter recomputes from that date's scheduled habits and completions
+
+#### Scenario: Footer shortcut hint follows custom global hotkey
+- **WHEN** the user rebinds the global drawer hotkey from `Alt+Q` to `Ctrl+Shift+H`
+- **THEN** the footer hint updates to `Ctrl+Shift+H`

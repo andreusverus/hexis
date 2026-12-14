@@ -166,9 +166,9 @@ Identical pattern to Migration, except the new entry sets `collection = 'future'
 ## 5. TypeScript Domain Interfaces (`src/types/models.ts`)
 
 ```ts
-export type CollectionType = 'daily' | 'inbox' | 'future';
+export type CollectionType = 'daily';
 export type EntryType = 'task' | 'priority' | 'inspiration' | 'event' | 'note';
-export type EntryStatus = 'open' | 'done' | 'migrated' | 'scheduled';
+export type EntryStatus = 'open' | 'done' | 'migrated';
 
 export interface Entry {
   id: string;

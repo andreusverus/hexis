@@ -92,14 +92,6 @@ pub struct DrawerOpenPayload {
     pub is_pinned: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlacementPayload {
-    pub edge: EdgeSide,
-    pub monitor_index: usize,
-    pub offset_y_percent: f64,
-}
-
 fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, DrawerState>, String> {
     state.0.lock().map_err(|e| e.to_string())
 }
@@ -128,14 +120,7 @@ pub fn apply_placement(app: &AppHandle, state: &AppState) -> Result<(), String> 
             .set_position(tauri::PhysicalPosition { x: rect.x, y: rect.y })
             .map_err(|e| e.to_string())?;
     }
-    let _ = app.emit(
-        "placement:updated",
-        PlacementPayload {
-            edge: placement.edge,
-            monitor_index: placement.monitor_index,
-            offset_y_percent: placement.offset_y_percent,
-        },
-    );
+    let _ = app.emit("placement:updated", placement);
     Ok(())
 }
 

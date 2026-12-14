@@ -114,6 +114,7 @@ export function DrawerShell({ children, footer }: DrawerShellProps) {
   }, [cardVisible, closing]);
 
   const handleTransitionEnd = (event: TransitionEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget) return;
     if (closing && event.propertyName === "transform") {
       requestHide();
     }

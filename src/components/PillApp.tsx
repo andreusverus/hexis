@@ -23,31 +23,28 @@ export function PillApp() {
   useEffect(() => {
     let cancelled = false;
     const unlisteners: Array<() => void> = [];
+    const track = (promise: Promise<() => void>) => {
+      promise
+        .then((unlisten) => (cancelled ? unlisten() : unlisteners.push(unlisten)))
+        .catch(() => undefined);
+    };
 
-    listen<StatsPayload>("stats:updated", (event) => {
-      setStats({
-        done: Number.isFinite(event.payload.done) ? event.payload.done : 0,
-        total: Number.isFinite(event.payload.total) ? event.payload.total : 0,
-      });
-    }).then((unlisten) => {
-      if (cancelled) {
-        unlisten();
-      } else {
-        unlisteners.push(unlisten);
-      }
-    }).catch(() => undefined);
+    track(
+      listen<StatsPayload>("stats:updated", (event) => {
+        setStats({
+          done: Number.isFinite(event.payload.done) ? event.payload.done : 0,
+          total: Number.isFinite(event.payload.total) ? event.payload.total : 0,
+        });
+      }),
+    );
 
-    listen<PlacementPayload>("placement:updated", (event) => {
-      if (event.payload.edge === "left" || event.payload.edge === "right") {
-        setEdge(event.payload.edge);
-      }
-    }).then((unlisten) => {
-      if (cancelled) {
-        unlisten();
-      } else {
-        unlisteners.push(unlisten);
-      }
-    }).catch(() => undefined);
+    track(
+      listen<PlacementPayload>("placement:updated", (event) => {
+        if (event.payload.edge === "left" || event.payload.edge === "right") {
+          setEdge(event.payload.edge);
+        }
+      }),
+    );
 
     return () => {
       cancelled = true;

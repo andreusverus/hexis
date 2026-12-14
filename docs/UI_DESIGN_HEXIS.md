@@ -1,0 +1,93 @@
+# UI/UX Design Specification — Hexis
+
+**Design Philosophy:** Ultra-lightweight, functional, keyboard-first desktop utility. Zero visual bloat, zero "AI slop" ornamentation. Every pixel serves rapid capture, scanning, or completion.
+
+---
+
+## 1. Anti-Slop Rules (Strict Enforcement)
+
+1. **No Gradients or Neon Glows:** Flat, crisp surfaces with 1px hairline borders only. No glassmorphism blur overload, no glowing box-shadows around buttons, no colorful aura backgrounds.
+2. **No Decorative Chrome:** No hero banners, no motivational quotes, no onboarding carousels, no avatar placeholders, no charts/graphs in MVP.
+3. **No Modal Walls:** Use inline editing, compact popovers, or inline expanders (e.g., for Habit creation or Settings) inside the `340px` drawer.
+4. **Compact Density:** High information clarity without cramped touch targets. Every row should feel tactile and snappy like Linear, Raycast, or a crisp terminal-adjacent utility.
+5. **Fast Motion Only:** `150ms–180ms` transitions (`cubic-bezier(0.16, 1, 0.3, 1)`). Never bounce, wobble, or delay user input.
+
+---
+
+## 2. Color System (60–30–10 Rule)
+
+Define these exact tokens in `src/styles/tokens.css`:
+
+| Role | Token | Hex | Usage |
+| :--- | :--- | :--- | :--- |
+| **60% Dominant** | `--bg-base` | `#141517` | Main drawer surface & docked pill background (Deep Charcoal). |
+| **60% Elevated** | `--bg-elevated` | `#1C1E22` | Quick-input bar, habit pills, hover rows, inline popovers. |
+| **60% Border** | `--border-subtle` | `#26292E` | 1px hairlines separating header, habit strip, log, and footer. |
+| **30% Primary Text** | `--text-primary` | `#E8E2D5` | Primary entry copy, dates, active bullet symbols (Warm Sand). |
+| **30% Muted Text** | `--text-muted` | `#8E8A82` | Completed tasks (`×`), migrated items (`>`), timestamps, hints (Muted Sand). |
+| **10% Accent** | `--accent-blue` | `#2E7CF6` | **Strictly reserved** for active states, completed habits, focus rings, active Pin icon, and primary submit action. |
+| **10% Accent Soft** | `--accent-blue-soft` | `rgba(46, 124, 246, 0.14)` | Subtle fill for completed habit pill or active tab background. |
+
+---
+
+## 3. Typography
+
+- **UI & Entry Copy:** `Inter`, system-ui, sans-serif (`13px` entry text, `1.45` line-height, regular `400` weight).
+- **Monospace Metadata & Symbols:** `JetBrains Mono`, monospace (`11px` date header `MON · DEC 14`, `11px` progress counters `3/5`, `10px` shortcut hints `Alt+J`, and crisp bullet signifiers `• ○ — × > < * !`).
+
+---
+
+## 4. Layout & Exact Dimensions
+
+### 4.1 Docked Edge Pill (`pill` window)
+- **Size:** `28px` wide × `84px` tall.
+- **Shape:** Rounded on the inner edge only (`border-radius: 10px 0 0 10px` when docked right; mirrored when docked left).
+- **Opacity:** `0.72` at rest, `1.0` on hover.
+- **Content (vertical stack):**
+  - Subtle 2×3 dot grip (`#8E8A82`).
+  - Vertical/stacked task progress `3/5` (`JetBrains Mono`, `10px`, `#E8E2D5`).
+  - Tiny `2px` Electric Blue progress bar along the inner edge.
+
+### 4.2 Floating Edge Drawer (`drawer` window)
+- **Card Width:** `340px` fixed.
+- **Card Height:** Up to `680px` (clamped to `workAreaHeight - 24px`), floating `12px` detached from the screen edge.
+- **Border & Radius:** `1px solid #26292E`, `border-radius: 12px`, subtle elevation shadow (`0 12px 32px rgba(0, 0, 0, 0.45)`).
+
+#### Internal Vertical Stack (Top to Bottom)
+1. **Header (`44px` height, bottom hairline border):**
+   - Left: Collection switcher icons (`Daily` | `Inbox` | `Future`) — minimal 14px Lucide icons, active tab underlined/highlighted in `#2E7CF6`.
+   - Center (Daily view): `< MON · DEC 14 >` in `JetBrains Mono 11px` uppercase (`#E8E2D5`). Clicking date jumps back to Today.
+   - Right: **Pin toggle** (turns `#2E7CF6` when pinned) + **Close** icon.
+2. **Compact Habit Strip (Daily view only, `40px–44px` height, bottom hairline border):**
+   - Horizontal scrollable/wrapping row of compact pills (`height: 26px`, `padding: 0 8px`, `border-radius: 6px`).
+   - Unchecked: `#1C1E22` bg, `1px solid #26292E`, `#8E8A82` text.
+   - Checked: `rgba(46, 124, 246, 0.14)` bg, `1px solid #2E7CF6`, `#E8E2D5` text.
+   - Trailing `+` mini-button (`26px × 26px`) to open the compact inline Habit Manager.
+3. **Rapid Bullet Log (Flex-1 scrollable body, `padding: 8px 10px`):**
+   - Clean vertical list of `EntryRow` items.
+   - **Nesting indentation:** `16px` per depth level with a subtle `1px solid #26292E` vertical guide line.
+   - **Row anatomy:**
+     - Optional signifier badge (`*` in `#E8E2D5` or `!` in `#2E7CF6`) before the bullet.
+     - Clickable bullet symbol (`•`, `○`, `—`, `×`, `>`, `<`) in fixed-width `18px` monospace slot.
+     - Entry text (click to edit inline).
+     - Hover-only micro-actions on the right (`14px` muted icons): Migrate `>`, Schedule `<`, Priority `*`, Inspiration `!`, Delete `×`. Hidden until row hover/focus to keep the list spotless.
+4. **Smart Quick-Input Bar (`44px` height, top hairline border, `#1C1E22` bg):**
+   - Left indicator showing live detected symbol (`•`, `○`, or `—`) as the user types prefixes (`- `, `o `, `* `, `! `).
+   - Borderless text input (`13px`, `#E8E2D5`, placeholder `Add task... (- note, o event)` in `#8E8A82`).
+   - Focused state shows a crisp `1px` top border highlight in `#2E7CF6`.
+5. **Minimalist Footer (`28px` height, `#141517`):**
+   - Left: `3/5 tasks · 2/4 habits` (`JetBrains Mono 10px`, `#8E8A82`).
+   - Right: `Alt+J` hint + tiny gear icon for inline Settings panel.
+
+---
+
+## 5. Keyboard Shortcuts (MVP)
+
+| Key | Context | Action |
+| :--- | :--- | :--- |
+| `Alt + J` | Global (Windows) | Toggle Hexis drawer open/closed; auto-focus Quick-Input on open. |
+| `Esc` | Drawer open | Cancel inline edit → or close inline panel → or collapse drawer (if unpinned). |
+| `Enter` | Quick-Input | Add bullet entry immediately. |
+| `Tab` / `Shift+Tab` | Editing / focused row | Indent (nest deeper) / Outdent entry. |
+| `Alt + ↑` / `Alt + ↓` | Focused row | Reorder entry up/down among siblings. |
+| `Ctrl + Z` | After delete | Undo last deletion (within toast window). |

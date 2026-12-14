@@ -1,0 +1,122 @@
+# Tech Stack & System Architecture — Hexis
+
+**Architecture:** Tauri v2 (Rust + Windows Edge WebView2) + React/TypeScript + Tailwind CSS + Local SQLite.
+
+---
+
+## 1. Core Stack Decisions
+
+| Layer | Technology | Rationale |
+| :--- | :--- | :--- |
+| **Desktop Shell** | **Tauri v2** (Rust) | ~3–8 MB installer, ~30–55 MB idle RAM via native Windows Edge WebView2. |
+| **Frontend Framework** | **React 19 + TypeScript + Vite** | Fast iteration, strict typing, reliable ecosystem for drag-and-drop & tree rendering. |
+| **Styling & Icons** | **Tailwind CSS v4 + Lucide React** | Zero-runtime CSS utility tokens matching the 60–30–10 Charcoal/Sand/Blue palette. |
+| **State Management** | **Zustand** | Minimal boilerplate for syncing active date, collection view, drawer open/pin state, and optimistic UI updates. |
+| **Local Database** | **SQLite** via `tauri-plugin-sql` (sqlite) | Local-first relational persistence for nested entries, migrations, and habit logs. |
+| **App Preferences** | `tauri-plugin-store` | Lightweight JSON key-value store for window placement, edge side, pin preference, and hotkey. |
+| **OS Integration** | `tauri-plugin-global-shortcut`, `tauri-plugin-autostart`, Tauri Tray API, `windows` Rust crate | System-wide `Alt + J`, launch on boot, tray menu, and Win32 `WS_EX_TOOLWINDOW` + multi-monitor work area math. |
+| **Package Manager** | **pnpm** | Fast, disk-efficient dependency management. |
+
+---
+
+## 2. Windows Two-Window Architecture (Critical)
+
+Animating a transparent WebView2 window's width on Windows via `SetWindowPos` causes visible frame stutter and border artifacts. Hexis solves this using **two separate pre-warmed Tauri windows**:
+
+### Window 1: `pill` (Docked Edge Tab)
+- **Dimensions:** `28px` wide × `84px` tall (transparent, frameless, `decorations: false`, `alwaysOnTop: true`, `skipTaskbar: true`, `resizable: false`).
+- **Position:** Snapped flush to the configured monitor's left or right work-area edge at the configured vertical offset.
+- **Role:** Shows compact task progress (`3/5`) and grip dot. Clicking it calls the Rust command `open_drawer`.
+
+### Window 2: `drawer` (Floating Edge Drawer)
+- **Dimensions:** Fixed `364px` wide × `min(720px, workAreaHeight - 24px)` tall (`transparent: true`, `decorations: false`, `alwaysOnTop: true`, `skipTaskbar: true`, `visible: false` on startup).
+- **Layout:** Contains a `340px` floating card with `12px` margin from the screen edge so subtle borders/shadows never clip.
+- **Animation:**
+  - When `open_drawer` is invoked: Rust positions the window on the target monitor edge, shows & focuses it, emits `drawer:open`, and CSS slides the card in (`translateX(100%)` → `translateX(0)` over `180ms cubic-bezier(0.16, 1, 0.3, 1)`).
+  - When closing: Rust emits `drawer:close`, CSS slides out (`150ms`), and after transition completes, frontend calls `hide_drawer` so the window hides cleanly and releases focus to the previous app.
+- **Auto-Collapse on Blur:** Listen to `tauri::WindowEvent::Focused(false)` on the `drawer` window. If `is_pinned == false`, trigger close automatically.
+
+### Win32 Interop (`src-tauri/src/win32.rs`)
+Use the official `windows` crate on `#[cfg(target_os = "windows")]` to:
+1. Apply `WS_EX_TOOLWINDOW` (and strip `WS_EX_APPWINDOW`) on both `pill` and `drawer` HWNDs so neither appears in `Alt + Tab` or Task View.
+2. Query the exact monitor **work area** (`MonitorFromPoint` / `GetMonitorInfoW` → `rcWork`) so the drawer respects the Windows taskbar height and DPI scaling across multi-monitor setups.
+
+---
+
+## 3. IPC & Event Flow
+
+### Rust Commands (`src-tauri/src/commands.rs`)
+- `open_drawer()` — Hides `pill`, shows & focuses `drawer`, emits `drawer:open`.
+- `close_drawer()` — Emits `drawer:close`; once hidden, shows `pill`.
+- `toggle_drawer()` — Bound to global shortcut `Alt + J`.
+- `set_pinned(pinned: bool)` — Updates Rust-side atomic pin state used by blur listener.
+- `update_placement(config: PlacementConfig)` — Repositions `pill` and `drawer` on chosen monitor (`left`/`right`, `offset_y_percent`).
+- `get_monitors()` — Returns available displays for the Settings selector.
+
+### Cross-Window Sync
+- When tasks are completed or added in `drawer`, emit a lightweight Tauri event `stats:updated` (`{ done: number, total: number }`) so the `pill` window immediately updates its `3/5` indicator without polling SQLite.
+
+---
+
+## 4. Recommended Project Directory Structure
+
+```text
+hexis/
+├── README.md
+├── AGENTS.md
+├── ROADMAP_AND_STATUS.md
+├── STARTER_PROMPT.md
+├── docs/
+│   ├── PRD_HEXIS.md
+│   ├── TECH_STACK_AND_ARCHITECTURE.md
+│   ├── DATA_MODEL_HEXIS.md
+│   └── UI_DESIGN_HEXIS.md
+├── package.json
+├── index.html                   # Drawer window entry
+├── pill.html                    # Docked pill window entry
+├── vite.config.ts               # Multi-page Vite config (index.html + pill.html)
+├── src/
+│   ├── main.tsx                 # Drawer bootstrap
+│   ├── pill-main.tsx            # Pill bootstrap
+│   ├── styles/
+│   │   └── tokens.css           # 60-30-10 Charcoal/Sand/Blue variables & fonts
+│   ├── types/
+│   │   └── models.ts            # Shared TS interfaces (Entry, Habit, Settings)
+│   ├── lib/
+│   │   ├── db/
+│   │   │   ├── client.ts        # SQLite connection & migration runner
+│   │   │   ├── migrations.ts    # SQLite schema DDL
+│   │   │   ├── entriesRepo.ts   # CRUD, nesting, migration/schedule transactions
+│   │   │   └── habitsRepo.ts    # Habit CRUD, weekday bitmask filtering, streaks
+│   │   ├── parser.ts            # Smart quick-input prefix parser (- , o , * , ! )
+│   │   └── dates.ts             # Local YYYY-MM-DD & weekday bit helpers
+│   ├── store/
+│   │   └── useHexisStore.ts     # Zustand UI & data state
+│   └── components/
+│       ├── PillApp.tsx          # Minimal edge tab UI
+│       ├── DrawerShell.tsx      # Outer animated 340px card + header/footer
+│       ├── CollectionTabs.tsx   # Daily / Inbox / Future switcher
+│       ├── DateNav.tsx          # MON · DEC 14 + prev/next/today
+│       ├── HabitStrip.tsx       # Compact daily habit pills + inline manager
+│       ├── EntryTree.tsx        # Recursive multi-level nested bullet list
+│       ├── EntryRow.tsx         # Signifier toggle, inline edit, nest/migrate actions
+│       ├── QuickInputBar.tsx    # Bottom auto-focused smart input
+│       ├── SettingsPanel.tsx    # Inline minimal settings (edge, monitor, autostart)
+│       └── UndoToast.tsx        # 5-second delete undo bar
+└── src-tauri/
+    ├── Cargo.toml
+    ├── tauri.conf.json          # Window definitions, plugins, tray config
+    └── src/
+        ├── main.rs
+        ├── lib.rs               # Plugin registration, shortcut, tray, blur events
+        ├── win32.rs             # WS_EX_TOOLWINDOW & multi-monitor rcWork positioning
+        └── commands.rs          # Tauri IPC commands
+```
+
+---
+
+## 5. Performance & Resource Guardrails
+
+- **Bundle Diet:** Keep Vite chunks small; no moment.js (use native `Intl.DateTimeFormat` + tiny pure date helpers), no heavy animation libraries (use CSS transitions).
+- **Database Indexes:** Index `(collection, log_date, parent_id, sort_order)` on `entries` and `(habit_id, log_date)` on `habit_logs` so date navigation feels instantaneous (<5ms).
+- **Tray Icon:** Always provide a system tray icon with `Open Hexis (Alt+J)`, `Reset Position`, and `Quit` so the user can recover if a monitor is disconnected.

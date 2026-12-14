@@ -1,0 +1,10 @@
+schema: spec-driven
+
+context: |
+  Hexis is a lightweight Windows desktop Bullet Journal & Daily Habit floating edge drawer built with Tauri v2 (Rust + WebView2), React 19, TypeScript, Tailwind CSS v4, Zustand, and local SQLite.
+  Source-of-truth specifications (always consult before proposing or implementing changes):
+  - docs/PRD_HEXIS.md — MVP scope, Ryder Carroll signifiers, manual migration, v2 exclusions.
+  - docs/TECH_STACK_AND_ARCHITECTURE.md — Two-window (pill + drawer) architecture, Win32 WS_EX_TOOLWINDOW & rcWork positioning, IPC events.
+  - docs/DATA_MODEL_HEXIS.md — SQLite DDL (WAL + FK), 7-bit weekday bitmask habits, nesting & fractional sort_order, atomic transactions.
+  - docs/UI_DESIGN_HEXIS.md — Strict anti-slop minimalist UI and 60-30-10 Charcoal (#141517) / Sand (#E8E2D5) / Electric Blue (#2E7CF6) palette.
+  Default agent modes (always on unless user disables): Ponytail (`full`, smallest complete change) + Caveman (terse chat replies; keep code/docs/specs in normal clean prose).

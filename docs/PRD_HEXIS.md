@@ -1,0 +1,115 @@
+# Product Requirements Document — Hexis
+
+**Product Name:** Hexis  
+**Platform:** Windows 10 / 11 Desktop Utility (Tauri v2)  
+**Version:** 1.0 (MVP)  
+**Core Goal:** A lightweight, distraction-free floating edge drawer combining Ryder Carroll's Bullet Journal rapid logging with compact daily habit tracking.
+
+---
+
+## 1. Product Vision & UX Mandate
+
+Hexis lives quietly on the edge of the desktop so you can capture tasks, events, notes, and habits in under 2 seconds without breaking flow or switching to a heavy browser tab or full-screen note app.
+
+**Non-Negotiable UX Rule (Default Frontend Mandate):**
+Every screen, popover, and interaction must use the **most basic, functional, lightweight UI/UX possible**. Prioritize speed, keyboard navigation, and clarity over decoration. Zero visual clutter.
+
+---
+
+## 2. Hybrid Collapsible Edge Drawer Behavior
+
+### 2.1 Docked State (Edge Pill)
+- A thin, low-opacity vertical pill pinned to the screen edge (default: **right edge** of primary monitor).
+- Displays minimal daily task progress (e.g., `3/5`) and a subtle grip/dot indicator.
+- Always-on-top, hidden from Windows Taskbar and `Alt + Tab`.
+- **Interaction:** Click only (no hover-to-open) to prevent accidental triggers while working near screen edges.
+
+### 2.2 Expanded State (Floating Drawer)
+- Triggered by **clicking the edge pill** or pressing the **global hotkey (`Alt + J`)** from any Windows application.
+- Slides out smoothly (`150ms–200ms` cubic-bezier) as a compact `340px`-wide floating card detached slightly (`12px`) from the screen edge.
+- **Instant Capture:** Summoning the drawer automatically focuses the bottom Quick-Input Bar so the user can type and press `Enter` without touching the mouse.
+- **Pin / Unpin Toggle:**
+  - **Unpinned (default):** Clicking outside the drawer (window blur) or pressing `Esc` collapses it back to the edge pill.
+  - **Pinned:** Stays open above active windows until manually collapsed or unpinned.
+- **Placement Settings:** Configurable edge side (`Right` default / `Left`), vertical offset, and monitor selection.
+
+---
+
+## 3. MVP Feature Requirements
+
+### 3.1 Bullet Journal Rapid Logging (Full Ryder Carroll Signifiers)
+
+Hexis supports the complete classic Bullet Journal symbol vocabulary:
+
+| Symbol | Name | Category | Meaning / Behavior |
+| :---: | :--- | :--- | :--- |
+| `•` | **Task** | Entry Type | Actionable item (default entry type). |
+| `×` | **Task Done** | Task State | Completed task (muted styling + subtle strikethrough). |
+| `>` | **Migrated** | Task State | Manually moved forward to another day (e.g., Today or Tomorrow). |
+| `<` | **Scheduled** | Task State | Manually moved to the **Future Log** (with optional target month/date). |
+| `○` | **Event** | Entry Type | Date/time-related experience, meeting, or milestone. |
+| `—` | **Note** | Entry Type | Fact, idea, thought, or observation. |
+| `*` | **Priority** | Signifier | Modifier prefix marking high importance (can combine with any type). |
+| `!` | **Inspiration** | Signifier | Modifier prefix marking a great idea, mantra, or insight. |
+
+#### Entry Operations (MVP)
+- **Smart Quick-Input Bar (Bottom):**
+  - Default input creates a **Task (`•`)**.
+  - Typing `- ` auto-converts to **Note (`—`)**.
+  - Typing `o ` auto-converts to **Event (`○`)**.
+  - Prefixing `* ` or `! ` toggles the **Priority** or **Inspiration** signifier.
+  - Pressing `Enter` commits immediately and keeps focus ready for rapid logging.
+- **Multi-Level Nesting:**
+  - Arbitrary nesting depth (not limited to 1 level). Any entry type can be nested under another (e.g., `—` Notes or sub-tasks under a `•` Task or `○` Event).
+  - `Tab` indents under the previous sibling; `Shift + Tab` outdents.
+  - Collapsible parent toggle when an item has children.
+- **Manual Task Migration (`>`):**
+  - Strictly manual (Option A). No automatic carry-over of unfinished tasks.
+  - When reviewing a past day (e.g., yesterday), clicking **Migrate (`>`)** marks the original task `>` and creates a linked open `•` Task on Today (or a chosen target date).
+  - Clicking **Schedule (`<`)** marks the original task `<` and moves a linked copy to the **Future Log**.
+- **Inline Editing, Reordering & Delete/Undo:**
+  - Click text to edit inline (`Enter` saves, `Esc` cancels).
+  - Drag-and-drop (or `Alt + Up/Down`) to reorder entries within or across nesting levels.
+  - Delete action with a brief, non-intrusive bottom **Undo** toast (`5s` window).
+
+### 3.2 Collections (MVP)
+Compact view switcher in the drawer header (3 tabs/icons):
+1. **Daily Log** (default) — Date header (`MON · DEC 14`) with prev/next day arrows and quick "Today" jump.
+2. **Inbox / Brain Dump** — Undated rapid capture list for raw ideas/tasks not yet assigned to a specific day. Items can be migrated (`>`) into Today or scheduled (`<`) to Future Log.
+3. **Future Log** — Lightweight list grouped by upcoming months (or undated future bucket) for `<` Scheduled items and future events/tasks.
+
+### 3.3 Daily Habits (MVP)
+- **Compact Habit Strip:** Placed cleanly at the top of the Daily Log view. Compact horizontal pills/chips so it never crowds the bullet log.
+- **Custom Frequency (Default: Daily):**
+  - Each habit defaults to **Daily** (all 7 days).
+  - Supports custom weekday schedules (e.g., Mon/Wed/Fri or Weekdays only).
+  - Only habits scheduled for the viewed date appear active in that day's strip.
+- **Interaction:** Single click toggles completion on/off with Electric Blue (`#2E7CF6`) highlight.
+- **Feedback:** Subtle streak indicator or daily completion counter (compact, no bulky charts).
+- **Basic Habit Manager:** Minimal inline `+` button / compact popover to create, rename, pick a short icon/emoji, select frequency days, reorder, or archive habits.
+
+### 3.4 Minimalist Footer
+- Displays compact daily completion metric (e.g., `3/5 tasks · 2/4 habits`) and hotkey hint (`Alt+J`).
+- Quick access icon for minimal **Settings** (edge side, monitor, vertical offset, autostart toggle).
+
+---
+
+## 4. Explicitly Out of Scope for MVP (Deferred to v2)
+
+Do **not** implement these in v1:
+- Global full-text search (`Ctrl + F`) across past days and collections.
+- Markdown / JSON export and backup tools.
+- Time-based desktop notifications or calendar reminders for `○` Events.
+- Cloud sync, user accounts, or mobile companion apps.
+- Countable/numeric habits (e.g., `4/8` cups) — v1 habits are binary toggles only.
+- Analytics dashboards, heatmaps, or gamification badges.
+
+---
+
+## 5. Success Criteria (MVP Done Definition)
+
+1. App boots quietly to Windows tray + docked edge pill under 60 MB RAM.
+2. Pressing `Alt + J` from any Windows app opens Hexis in `<200ms` with the cursor live in the quick-input bar.
+3. User can log Tasks, Events, Notes, Priority/Inspiration signifiers, nest multiple levels deep, edit inline, drag-reorder, delete/undo, and manually migrate (`>`) or schedule (`<`) items.
+4. User can manage daily and custom-frequency habits and toggle them per date with accurate streak calculation.
+5. All data persists reliably across restarts in local SQLite.

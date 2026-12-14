@@ -147,7 +147,7 @@ export function DrawerShell({ headerCenter, children, footer }: DrawerShellProps
         className="flex h-full w-[340px] flex-col overflow-hidden rounded-[12px] border border-border-subtle bg-bg-base text-text-primary shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
       >
         <header className="flex h-[44px] shrink-0 items-center justify-between border-b border-border-subtle px-3">
-          <span className="font-mono text-[11px] tracking-wide uppercase text-text-muted">
+          <span className="font-mono text-[13px] font-medium tracking-wide uppercase text-accent-blue">
             HEXIS
           </span>
           {headerCenter}
@@ -176,11 +176,11 @@ export function DrawerShell({ headerCenter, children, footer }: DrawerShellProps
         <section className="relative flex flex-1 flex-col overflow-hidden">
           {children ?? (
             <div className="flex flex-1 items-center justify-center px-3 text-text-muted">
-              <span className="font-mono text-[11px]">Ready</span>
+              <span className="font-mono text-[13px]">Ready</span>
             </div>
           )}
         </section>
-        <footer className="flex h-[28px] shrink-0 items-center justify-between border-t border-border-subtle bg-bg-base px-3 font-mono text-[10px] text-text-muted">
+        <footer className="flex h-[28px] shrink-0 items-center justify-between border-t border-border-subtle bg-bg-base px-3 font-mono text-[12px] text-text-muted">
           {footer ?? (
             <>
               <span>0/0 tasks · 0/0 habits</span>

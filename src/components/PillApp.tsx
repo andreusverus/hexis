@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { pillProgressPercent } from "../lib/pillStats";
 
 type EdgeSide = "left" | "right";
 
@@ -17,7 +16,6 @@ interface PlacementPayload {
 export function PillApp() {
   const [stats, setStats] = useState<StatsPayload>({ done: 0, total: 0 });
   const [edge, setEdge] = useState<EdgeSide>("right");
-  const percent = pillProgressPercent(stats.done, stats.total);
   const isRight = edge === "right";
 
   useEffect(() => {
@@ -71,19 +69,8 @@ export function PillApp() {
         <span className="h-[2px] w-[2px] rounded-full bg-text-muted" />
         <span className="h-[2px] w-[2px] rounded-full bg-text-muted" />
       </span>
-      <span className="font-mono text-[10px] leading-none text-text-primary">
+      <span className="font-mono text-[12px] leading-none text-text-primary">
         {stats.done}/{stats.total}
-      </span>
-      <span
-        className={`absolute inset-y-2 w-[2px] overflow-hidden rounded bg-border-subtle ${
-          isRight ? "left-0" : "right-0"
-        }`}
-        aria-hidden="true"
-      >
-        <span
-          className="absolute bottom-0 left-0 w-full bg-accent-blue"
-          style={{ height: `${percent}%` }}
-        />
       </span>
     </button>
   );

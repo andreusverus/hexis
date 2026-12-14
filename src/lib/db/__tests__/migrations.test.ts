@@ -60,7 +60,7 @@ describe("runMigrations", () => {
     expect(applied).toHaveLength(0);
   });
 
-  it("migrates v1 signifiers into v2 entry_type while preserving parent_id links", async () => {
+  it("migrates v1 signifiers into v2 entry_type while preserving parent_id and lineage links with FK ON", async () => {
     const { db } = openMemoryDb();
     await runMigrations(db, [MIGRATIONS[0]]);
     await db.execute(
@@ -69,19 +69,24 @@ describe("runMigrations", () => {
               ('i1', '2026-12-14', 'note', 0, 1, 'idea')`,
     );
     await db.execute(
-      `INSERT INTO entries (id, log_date, parent_id, entry_type, is_priority, is_inspiration, content)
-       VALUES ('c1', '2026-12-14', 'p1', 'task', 0, 0, 'child')`,
+      `INSERT INTO entries (id, log_date, parent_id, entry_type, is_priority, is_inspiration, origin_entry_id, content)
+       VALUES ('c1', '2026-12-14', 'p1', 'task', 0, 0, 'p1', 'child')`,
     );
+    await db.execute("UPDATE entries SET migrated_to_id = 'c1' WHERE id = 'p1'");
 
     await runMigrations(db, MIGRATIONS);
 
-    const rows = await db.select<{ id: string; entry_type: string; parent_id: string | null }>(
-      "SELECT id, entry_type, parent_id FROM entries ORDER BY id",
-    );
+    const rows = await db.select<{
+      id: string;
+      entry_type: string;
+      parent_id: string | null;
+      origin_entry_id: string | null;
+      migrated_to_id: string | null;
+    }>("SELECT id, entry_type, parent_id, origin_entry_id, migrated_to_id FROM entries ORDER BY id");
     expect(rows).toEqual([
-      { id: "c1", entry_type: "task", parent_id: "p1" },
-      { id: "i1", entry_type: "inspiration", parent_id: null },
-      { id: "p1", entry_type: "priority", parent_id: null },
+      { id: "c1", entry_type: "task", parent_id: "p1", origin_entry_id: "p1", migrated_to_id: null },
+      { id: "i1", entry_type: "inspiration", parent_id: null, origin_entry_id: null, migrated_to_id: null },
+      { id: "p1", entry_type: "priority", parent_id: null, origin_entry_id: null, migrated_to_id: "c1" },
     ]);
   });
 });

@@ -32,8 +32,8 @@ Define these exact tokens in `src/styles/tokens.css`:
 
 ## 3. Typography
 
-- **UI & Entry Copy:** `Inter`, system-ui, sans-serif (`13px` entry text, `1.45` line-height, regular `400` weight).
-- **Monospace Metadata & Symbols:** `JetBrains Mono`, monospace (`11px` date header `MON · DEC 14`, `11px` progress counters `3/5`, `10px` shortcut hints `Alt+Q`, and crisp bullet signifiers `• ○ — × > < * !`).
+- **UI & Entry Copy:** `Inter`, system-ui, sans-serif (`15px` entry text, `1.45` line-height, regular `400` weight).
+- **Monospace Metadata & Symbols:** `JetBrains Mono`, monospace (`13px` date header `MON · DEC 14`, `12px`–`13px` progress counters `3/5`, `12px` shortcut hints `Alt+Q`, and crisp bullet signifiers `• * ! ○ — ×`).
 
 ---
 
@@ -45,8 +45,7 @@ Define these exact tokens in `src/styles/tokens.css`:
 - **Opacity:** `0.72` at rest, `1.0` on hover.
 - **Content (vertical stack):**
   - Subtle 2×3 dot grip (`#8E8A82`).
-  - Vertical/stacked task progress `3/5` (`JetBrains Mono`, `10px`, `#E8E2D5`).
-  - Tiny `2px` Electric Blue progress bar along the inner edge.
+  - Vertical/stacked task progress `3/5` (`JetBrains Mono`, `12px`, `#E8E2D5`).
 
 ### 4.2 Floating Edge Drawer (`drawer` window)
 - **Card Width:** `340px` fixed.
@@ -67,12 +66,12 @@ Define these exact tokens in `src/styles/tokens.css`:
    - Clean vertical list of `EntryRow` items.
    - **Nesting indentation:** `16px` per depth level with a subtle `1px solid #26292E` vertical guide line.
    - **Row anatomy:**
-     - Single clickable symbol (`•` Task, `*` Priority in `#FB923C`, `!` Inspiration in `#2E7CF6`, `○` Event, `—` Note, `×` Done, curved arrow `migrated`) in fixed-width `18px` monospace slot.
+     - Single clickable symbol (`•` Task, `*` Priority in `#FB923C`, `!` Inspiration in `#2E7CF6`, `○` Event, `—` Note, `×` Done) in fixed-width `18px` monospace slot.
      - Entry text (`280`-char max; click or `Enter` to edit inline with crisp `1px` `#2E7CF6` underline; entries `>70` chars clamp to 2 lines with an inline `more`/`less` toggle; migrated rows show muted text + subtle `moved` tag).
      - Hover-only micro-actions on the right (`13px` muted icons): Move to tomorrow (curved arrow, only on open `task`/`priority`), Delete. Hidden until row hover/focus (and hidden during inline edit) to keep the list spotless.
 4. **Smart Quick-Input Bar (`44px` height, top hairline border, `#1C1E22` bg):**
    - Left indicator showing active type symbol (`•`, `*`, `!`, `○`, `—`) as a single leading prefix (`* `, `! `, `- `, `o `) is consumed from the input (`Backspace` on empty reverts to `•`).
-   - Borderless text input (`13px`, `#E8E2D5`, `280`-char max with compact `len/280` counter at `200+` chars, placeholder `Add task... (*, !, -, o)` in `#8E8A82`).
+   - Borderless text input (`15px`, `#E8E2D5`, `280`-char max with compact `len/280` counter at `200+` chars, placeholder `Add task... (*, !, -, o)` in `#8E8A82`).
    - Focused state shows a crisp `1px` top border highlight in `#2E7CF6`.
 5. **Minimalist Footer (`28px` height, `#141517`):**
    - Left: `3/5 tasks · 2/4 habits` (`JetBrains Mono 10px`, `#8E8A82`).
@@ -93,6 +92,7 @@ Define these exact tokens in `src/styles/tokens.css`:
 | `Shift + ←` / `Shift + →` | Focused open row | Cycle entry type (`•` Task ↔ `*` Priority ↔ `!` Inspiration ↔ `○` Event ↔ `—` Note). |
 | `*` / `!` | Focused row | Toggle between Priority (`*`) / Inspiration (`!`) and Task (`•`). |
 | `Enter` | Focused row | Start inline editing. |
+| `Shift + Enter` | Focused row | Open inline nested child input (auto-expands; `Enter` adds & selects child, `Esc` closes). |
 | `←` / `→` / `C` | Focused parent row | Collapse / expand (or toggle) nested children. |
 | `Tab` / `Shift+Tab` | Focused row | Indent (nest deeper) / Outdent entry. |
 | `Alt + ↑` / `Alt + ↓` | Focused row | Reorder entry up/down among siblings. |

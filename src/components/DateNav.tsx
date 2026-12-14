@@ -9,7 +9,7 @@ export function DateNav() {
   const isToday = date === todayLocal();
 
   return (
-    <div className="flex items-center gap-1 font-mono text-[11px] tracking-wide uppercase">
+    <div className="flex items-center gap-1 font-mono text-[13px] tracking-wide uppercase">
       <button
         type="button"
         aria-label="Previous day"

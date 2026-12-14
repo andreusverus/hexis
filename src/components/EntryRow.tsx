@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { ChevronDown, ChevronRight, Redo2, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Redo2, Trash2, Undo2 } from "lucide-react";
 import { resolveMigrateBounds } from "../lib/dates";
 import { resolveDropNeighbors, resolveSiblingMove } from "../lib/entryReorder";
 import { MAX_ENTRY_CONTENT_LENGTH } from "../lib/parser";
@@ -22,6 +22,7 @@ interface EntryRowProps {
   parentDone?: boolean;
   activePopover: string | null;
   setActivePopover: (next: string | null) => void;
+  setAddingChildForId: (next: string | null) => void;
   dragInfo: DragInfo | null;
   setDragInfo: (next: DragInfo | null) => void;
   dropTarget: DropTarget | null;
@@ -36,7 +37,6 @@ function focusRow(id: string) {
 
 function getSymbol(node: EntryNode): string {
   if (node.status === "done") return "×";
-  if (node.status === "migrated") return ">";
   if (node.status === "scheduled") return "<";
   if (node.entry_type === "priority") return "*";
   if (node.entry_type === "inspiration") return "!";
@@ -51,6 +51,7 @@ export function EntryRow({
   parentDone = false,
   activePopover,
   setActivePopover,
+  setAddingChildForId,
   dragInfo,
   setDragInfo,
   dropTarget,
@@ -67,6 +68,7 @@ export function EntryRow({
   const outdent = useHexisStore((s) => s.outdent);
   const reorder = useHexisStore((s) => s.reorder);
   const migrate = useHexisStore((s) => s.migrate);
+  const unmigrate = useHexisStore((s) => s.unmigrate);
 
   const migrateBounds = resolveMigrateBounds(activeDate);
   const [editing, setEditing] = useState(false);
@@ -147,6 +149,12 @@ export function EntryRow({
     if (e.key === " " && canToggleTask) {
       e.preventDefault();
       void toggleDone(node.id).then(() => focusRow(node.id));
+      return;
+    }
+    if (e.key === "Enter" && e.shiftKey) {
+      e.preventDefault();
+      if (hasChildren && isCollapsed) void setCollapsed(node.id, false);
+      setAddingChildForId(node.id);
       return;
     }
     if (e.key === "Enter") {
@@ -291,7 +299,7 @@ export function EntryRow({
           disabled={!canToggleTask}
           aria-label={canToggleTask ? (isDone ? "Mark task open" : "Mark task done") : undefined}
           onClick={() => canToggleTask && void toggleDone(node.id)}
-          className={`mt-[1px] w-[18px] shrink-0 text-center font-mono text-[13px] leading-[1.35] select-none focus:outline-none ${
+          className={`mt-[1px] w-[18px] shrink-0 text-center font-mono text-[15px] leading-[1.35] select-none focus:outline-none ${
             canToggleTask ? "cursor-pointer hover:text-accent-blue" : "cursor-default"
           } ${
             isMuted || parentDone
@@ -303,11 +311,7 @@ export function EntryRow({
                   : "text-text-primary"
           }`}
         >
-          {isMigrated ? (
-            <Redo2 size={12} strokeWidth={1.75} className="inline-block" />
-          ) : (
-            getSymbol(node)
-          )}
+          {getSymbol(node)}
         </button>
 
         {editing ? (
@@ -323,7 +327,7 @@ export function EntryRow({
             onKeyDown={handleEditKeyDown}
             onBlur={() => commitEdit(false)}
             aria-label="Edit entry content"
-            className="min-w-0 flex-1 resize-none overflow-hidden border-b border-accent-blue bg-transparent px-0 text-[13px] leading-[1.45] text-text-primary focus:outline-none"
+            className="min-w-0 flex-1 resize-none overflow-hidden border-b border-accent-blue bg-transparent px-0 text-[15px] leading-[1.45] text-text-primary focus:outline-none"
           />
         ) : (
           <div className="min-w-0 flex-1">
@@ -332,7 +336,7 @@ export function EntryRow({
                 setDraft(node.content);
                 setEditing(true);
               }}
-              className={`cursor-text break-words text-[13px] leading-[1.45] ${
+              className={`cursor-text break-words text-[15px] leading-[1.45] ${
                 node.content.length > 70 && !textExpanded
                   ? "line-clamp-2 overflow-hidden"
                   : "block"
@@ -347,7 +351,7 @@ export function EntryRow({
               {node.content}
             </span>
             {isMigrated && (
-              <span className="ml-1.5 font-mono text-[10px] text-text-muted/70 select-none">
+              <span className="ml-1.5 font-mono text-[12px] text-text-muted/70 select-none">
                 moved
               </span>
             )}
@@ -358,7 +362,7 @@ export function EntryRow({
                   e.stopPropagation();
                   setTextExpanded((v) => !v);
                 }}
-                className="cursor-pointer font-mono text-[10px] text-text-muted hover:text-accent-blue focus:outline-none"
+                className="cursor-pointer font-mono text-[12px] text-text-muted hover:text-accent-blue focus:outline-none"
               >
                 {textExpanded ? "less" : "more"}
               </button>
@@ -382,6 +386,17 @@ export function EntryRow({
               <Redo2 size={13} strokeWidth={1.75} />
             </button>
           )}
+          {isMigrated && (
+            <button
+              type="button"
+              title="Undo move"
+              aria-label="Undo move"
+              onClick={() => void unmigrate(node.id)}
+              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
+            >
+              <Undo2 size={13} strokeWidth={1.75} />
+            </button>
+          )}
           <button
             type="button"
             title="Delete"
@@ -398,7 +413,7 @@ export function EntryRow({
       {isMigrateOpen && (
         <div
           onKeyDown={handlePopoverKeyDown}
-          className="mt-1 ml-6 flex items-center gap-1.5 rounded-[6px] border border-border-subtle bg-bg-elevated p-1.5 text-[11px]"
+          className="mt-1 ml-6 flex items-center gap-1.5 rounded-[6px] border border-border-subtle bg-bg-elevated p-1.5 text-[13px]"
         >
           <button
             type="button"
@@ -416,7 +431,7 @@ export function EntryRow({
             value={targetDate}
             onChange={(e) => setTargetDate(e.target.value)}
             aria-label="Move target date"
-            className="min-w-0 flex-1 rounded border border-border-subtle bg-bg-base px-1.5 py-0.5 font-mono text-[11px] text-text-primary focus:border-accent-blue focus:outline-none"
+            className="min-w-0 flex-1 rounded border border-border-subtle bg-bg-base px-1.5 py-0.5 font-mono text-[13px] text-text-primary focus:border-accent-blue focus:outline-none"
           />
           <button
             type="button"

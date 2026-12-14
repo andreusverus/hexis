@@ -142,6 +142,18 @@ describe("indent / outdent", () => {
     expect(tree2[0].children[0].children.map((n) => n.content)).toEqual(["c"]);
     expect(a.id).toBeTruthy();
   });
+
+  it("indents any entry type under a visually pinned priority created later", async () => {
+    const t = await add("regular");
+    const n = await repo.create({ log_date: D, content: "note", entry_type: "note" });
+    const p = await repo.create({ log_date: D, content: "prio", entry_type: "priority" });
+    await repo.indent(t.id);
+    await repo.indent(n.id);
+    const tree = await repo.tree("daily", D);
+    expect(tree).toHaveLength(1);
+    expect(tree[0].id).toBe(p.id);
+    expect(tree[0].children.map((c) => c.id)).toEqual([t.id, n.id]);
+  });
 });
 
 describe("migrate (>) and schedule (<)", () => {
@@ -162,14 +174,38 @@ describe("migrate (>) and schedule (<)", () => {
     expect(out.sort_order).toBe(2000);
   });
 
-  it("leaves children on the source date when migrating a parent", async () => {
+  it("carries nested children and grandchildren to the target date and marks open sources migrated", async () => {
     const p = await add("p");
     const child = await add("c", p.id);
+    const grand = await repo.create({ log_date: D, parent_id: child.id, content: "g", entry_type: "note" });
     const out = await repo.migrate(p.id, "2026-12-15");
     expect(out.parent_id).toBeNull();
-    expect(await repo.get(child.id)).toMatchObject({ parent_id: p.id, log_date: D, status: "open" });
+    expect(await repo.get(p.id)).toMatchObject({ status: "migrated", migrated_to_id: out.id });
+    expect(await repo.get(child.id)).toMatchObject({ status: "migrated" });
+    expect(await repo.get(grand.id)).toMatchObject({ status: "migrated" });
+
     const target = await repo.tree("daily", "2026-12-15");
-    expect(target[0].children).toEqual([]);
+    expect(target).toHaveLength(1);
+    expect(target[0].id).toBe(out.id);
+    expect(target[0].children).toHaveLength(1);
+    expect(target[0].children[0]).toMatchObject({ content: "c", origin_entry_id: child.id });
+    expect(target[0].children[0].children[0]).toMatchObject({
+      content: "g",
+      entry_type: "note",
+      origin_entry_id: grand.id,
+    });
+  });
+
+  it("unmigrates a migrated subtree: removes target subtree and reopens source subtree", async () => {
+    const p = await add("p");
+    const child = await add("c", p.id);
+    await repo.migrate(p.id, "2026-12-15");
+    expect(await repo.tree("daily", "2026-12-15")).toHaveLength(1);
+
+    await repo.unmigrate(p.id);
+    expect(await repo.tree("daily", "2026-12-15")).toEqual([]);
+    expect(await repo.get(p.id)).toMatchObject({ status: "open", migrated_to_id: null });
+    expect(await repo.get(child.id)).toMatchObject({ status: "open", migrated_to_id: null });
   });
 
   it("rejects non-open or non-task sources and changes nothing", async () => {

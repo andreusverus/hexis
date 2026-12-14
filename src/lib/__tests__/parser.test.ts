@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuickInput } from "../parser";
+import { consumeLeadingPrefix, formatPrefixedInput, parseQuickInput } from "../parser";
 
 describe("parseQuickInput", () => {
   it("defaults plain text to a task", () => {
@@ -30,5 +30,19 @@ describe("parseQuickInput", () => {
   it("returns empty content when only prefixes are given", () => {
     expect(parseQuickInput("*   ")).toEqual({ entry_type: "priority", content: "" });
     expect(parseQuickInput("   ")).toEqual({ entry_type: "task", content: "" });
+  });
+});
+
+describe("consumeLeadingPrefix & formatPrefixedInput", () => {
+  it("consumes a leading prefix only when current type is task", () => {
+    expect(consumeLeadingPrefix("* milk", "task")).toEqual({ entryType: "priority", value: "milk" });
+    expect(consumeLeadingPrefix("! idea", "task")).toEqual({ entryType: "inspiration", value: "idea" });
+    expect(consumeLeadingPrefix("- note", "priority")).toEqual({ entryType: "priority", value: "- note" });
+  });
+
+  it("formats entryType + trimmed content back into raw input", () => {
+    expect(formatPrefixedInput("task", "Buy")).toBe("Buy");
+    expect(formatPrefixedInput("priority", "Urgent")).toBe("* Urgent");
+    expect(formatPrefixedInput("inspiration", "Spark")).toBe("! Spark");
   });
 });

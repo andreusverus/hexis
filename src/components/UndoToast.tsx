@@ -38,7 +38,7 @@ export function UndoToast() {
   return (
     <div
       role="status"
-      className="absolute right-3 bottom-[52px] left-3 flex items-center justify-between rounded-[8px] border border-border-subtle bg-bg-elevated px-3 py-1.5 text-[12px] text-text-primary shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+      className="absolute right-3 bottom-[52px] left-3 flex items-center justify-between rounded-[8px] border border-border-subtle bg-bg-elevated px-3 py-1.5 text-[14px] text-text-primary shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
     >
       <span className="truncate text-text-muted">
         Deleted {lastDeleted.length > 1 ? `${lastDeleted.length} entries` : "entry"}
@@ -49,7 +49,7 @@ export function UndoToast() {
           setVisible(false);
           void undoDelete();
         }}
-        className="ml-2 shrink-0 cursor-pointer font-mono text-[11px] text-accent-blue hover:underline focus:outline-none"
+        className="ml-2 shrink-0 cursor-pointer font-mono text-[13px] text-accent-blue hover:underline focus:outline-none"
       >
         Undo (Ctrl+Z)
       </button>

@@ -2,7 +2,6 @@ import type { DbClient } from "./client";
 
 interface Migration {
   version: number;
-  disableForeignKeys?: boolean;
   statements: string[];
 }
 
@@ -58,8 +57,8 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     version: 2,
-    disableForeignKeys: true,
     statements: [
+      `DROP TABLE IF EXISTS entries_v2`,
       `CREATE TABLE entries_v2 (
         id                TEXT PRIMARY KEY,
         collection        TEXT NOT NULL DEFAULT 'daily'
@@ -84,14 +83,19 @@ export const MIGRATIONS: Migration[] = [
         is_collapsed, content, origin_entry_id, migrated_to_id, created_at, updated_at, completed_at
       )
       SELECT
-        id, collection, log_date, parent_id, sort_order,
+        id, collection, log_date, NULL, sort_order,
         CASE
           WHEN is_priority = 1 THEN 'priority'
           WHEN is_inspiration = 1 THEN 'inspiration'
           ELSE entry_type
         END,
-        status, is_collapsed, content, origin_entry_id, migrated_to_id, created_at, updated_at, completed_at
+        status, is_collapsed, content, NULL, NULL, created_at, updated_at, completed_at
       FROM entries`,
+      `UPDATE entries_v2 SET
+        parent_id       = (SELECT e.parent_id FROM entries e WHERE e.id = entries_v2.id),
+        origin_entry_id = (SELECT e.origin_entry_id FROM entries e WHERE e.id = entries_v2.id),
+        migrated_to_id  = (SELECT e.migrated_to_id FROM entries e WHERE e.id = entries_v2.id)`,
+      `DELETE FROM entries`,
       `DROP TABLE entries`,
       `ALTER TABLE entries_v2 RENAME TO entries`,
       `CREATE INDEX IF NOT EXISTS idx_entries_daily
@@ -117,14 +121,9 @@ export async function runMigrations(db: DbClient, migrations: Migration[] = MIGR
   const current = rows[0]?.v ?? 0;
 
   for (const m of migrations.filter((m) => m.version > current).sort((a, b) => a.version - b.version)) {
-    if (m.disableForeignKeys) await db.execute("PRAGMA foreign_keys = OFF");
-    try {
-      await db.transaction(async (tx) => {
-        for (const sql of m.statements) await tx.execute(sql);
-        await tx.execute("INSERT INTO schema_migrations (version) VALUES (?)", [m.version]);
-      });
-    } finally {
-      if (m.disableForeignKeys) await db.execute("PRAGMA foreign_keys = ON");
-    }
+    await db.transaction(async (tx) => {
+      for (const sql of m.statements) await tx.execute(sql);
+      await tx.execute("INSERT INTO schema_migrations (version) VALUES (?)", [m.version]);
+    });
   }
 }

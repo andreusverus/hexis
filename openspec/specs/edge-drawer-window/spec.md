@@ -72,4 +72,4 @@ The `pill` window SHALL display compact task progress (`done/total`) and a `2px`
 
 #### Scenario: Task stats update while pill is docked
 - **WHEN** a `stats:updated` event is emitted with `{ done: 3, total: 5 }`
-- **THEN** the pill renders `3/5` and scales its inner-edge accent progress bar to `60%`
+- **THEN** the pill renders `3/5`

@@ -40,7 +40,7 @@ export function createEntriesRepo(db: DbClient) {
 
   /** Siblings sharing a parent (or the same collection/date root group), in display order. */
   function siblings(q: DbClient, parent_id: string | null, collection: CollectionType, log_date: string | null) {
-    const order = "ORDER BY sort_order ASC, created_at ASC, id ASC";
+    const order = "ORDER BY (entry_type = 'priority' AND status = 'open') DESC, sort_order ASC, created_at ASC, id ASC";
     return parent_id
       ? q.select<Entry>(`SELECT * FROM entries WHERE parent_id = ? ${order}`, [parent_id])
       : q.select<Entry>(
@@ -79,24 +79,17 @@ export function createEntriesRepo(db: DbClient) {
     return appendOrder(rows.map((r) => r.sort_order));
   }
 
-  /** Insert a fresh open entry as a flat root item in the given collection/date. */
-  async function insertRoot(
-    q: DbClient,
-    source: Entry,
-    collection: CollectionType,
-    log_date: string | null,
-  ): Promise<Entry> {
-    const id = crypto.randomUUID();
-    await q.execute(
-      `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type, status,
-                            content, origin_entry_id)
-       VALUES (?, ?, ?, NULL, ?, ?, 'open', ?, ?)`,
-      [
-        id, collection, log_date, await nextRootOrder(q, collection, log_date), source.entry_type,
-        source.content, source.id,
-      ],
+  /** Collect an entry and all descendants, parents first. */
+  function collectSubtree(q: DbClient, id: string): Promise<Entry[]> {
+    return q.select<Entry>(
+      `WITH RECURSIVE subtree(id, depth) AS (
+         SELECT id, 0 FROM entries WHERE id = ?
+         UNION ALL
+         SELECT e.id, s.depth + 1 FROM entries e JOIN subtree s ON e.parent_id = s.id
+       )
+       SELECT e.* FROM entries e JOIN subtree s ON e.id = s.id ORDER BY s.depth ASC, e.sort_order ASC`,
+      [id],
     );
-    return must(id, q);
   }
 
   async function carryOver(
@@ -107,15 +100,43 @@ export function createEntriesRepo(db: DbClient) {
     check: (e: Entry) => string | null,
   ): Promise<Entry> {
     return db.transaction(async (tx) => {
-      const source = await must(id, tx);
+      const subtree = await collectSubtree(tx, id);
+      const source = subtree[0];
+      if (!source) throw new Error(`Entry not found: ${id}`);
       const problem = check(source);
       if (problem) throw new Error(problem);
-      const created = await insertRoot(tx, source, collection, log_date);
-      await tx.execute(
-        `UPDATE entries SET status = ?, migrated_to_id = ?, updated_at = ${NOW} WHERE id = ?`,
-        [status, created.id, id],
-      );
-      return created;
+
+      const idMap = new Map<string, string>();
+      const rootOrder = await nextRootOrder(tx, collection, log_date);
+      let rootCreated: Entry | null = null;
+
+      for (const item of subtree) {
+        const newId = crypto.randomUUID();
+        idMap.set(item.id, newId);
+        const isRoot = item.id === source.id;
+        const newParentId = isRoot ? null : (idMap.get(item.parent_id!) ?? null);
+        const newSortOrder = isRoot ? rootOrder : item.sort_order;
+        const newStatus = item.status === "done" ? "done" : "open";
+
+        await tx.execute(
+          `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type, status,
+                                is_collapsed, content, origin_entry_id, completed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            newId, collection, log_date, newParentId, newSortOrder, item.entry_type, newStatus,
+            item.is_collapsed, item.content, item.id, newStatus === "done" ? item.completed_at : null,
+          ],
+        );
+        if (isRoot) rootCreated = await must(newId, tx);
+
+        if (item.status === "open") {
+          await tx.execute(
+            `UPDATE entries SET status = ?, migrated_to_id = ?, updated_at = ${NOW} WHERE id = ?`,
+            [status, newId, item.id],
+          );
+        }
+      }
+      return rootCreated!;
     });
   }
 
@@ -170,15 +191,7 @@ export function createEntriesRepo(db: DbClient) {
     /** Delete an entry and its descendants; returns the subtree (parents first) for undo. */
     async remove(id: string): Promise<Entry[]> {
       return db.transaction(async (tx) => {
-        const snapshot = await tx.select<Entry>(
-          `WITH RECURSIVE subtree(id, depth) AS (
-             SELECT id, 0 FROM entries WHERE id = ?
-             UNION ALL
-             SELECT e.id, s.depth + 1 FROM entries e JOIN subtree s ON e.parent_id = s.id
-           )
-           SELECT e.* FROM entries e JOIN subtree s ON e.id = s.id ORDER BY s.depth ASC, e.sort_order ASC`,
-          [id],
-        );
+        const snapshot = await collectSubtree(tx, id);
         await tx.execute("DELETE FROM entries WHERE id = ?", [id]);
         return snapshot;
       });
@@ -242,13 +255,33 @@ export function createEntriesRepo(db: DbClient) {
       });
     },
 
-    /** Manual `>`: copy an open task/priority to `targetDate` as a flat item and mark the source migrated. */
+    /** Manual `>`: copy an open task/priority (and its subtree) to `targetDate` and mark open sources migrated. */
     migrate(id: string, targetDate: string): Promise<Entry> {
       return carryOver(id, "migrated", "daily", targetDate, (e) =>
         (e.entry_type !== "task" && e.entry_type !== "priority") || e.status !== "open"
           ? "Only open tasks can be migrated"
           : null,
       );
+    },
+
+    /** Undo a migration: delete the target subtree and reopen migrated source items. */
+    unmigrate(id: string): Promise<void> {
+      return db.transaction(async (tx) => {
+        const subtree = await collectSubtree(tx, id);
+        const source = subtree[0];
+        if (!source || source.status !== "migrated") return;
+        if (source.migrated_to_id) {
+          await tx.execute("DELETE FROM entries WHERE id = ?", [source.migrated_to_id]);
+        }
+        for (const item of subtree) {
+          if (item.status === "migrated") {
+            await tx.execute(
+              `UPDATE entries SET status = 'open', migrated_to_id = NULL, updated_at = ${NOW} WHERE id = ?`,
+              [item.id],
+            );
+          }
+        }
+      });
     },
 
     /** Manual `<`: copy an open entry to the Future Log (`YYYY-MM` or null) and mark the source scheduled. */

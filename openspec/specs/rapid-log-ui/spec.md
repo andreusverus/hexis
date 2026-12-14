@@ -53,7 +53,7 @@ Entry content SHALL be capped at `280` characters in both quick-input and inline
 - **AND** input beyond `280` characters is rejected or clamped
 
 ### Requirement: Inline editing and keyboard navigation
-Entry rows SHALL support `ArrowUp` / `ArrowDown` focus navigation between visible rows and the quick-input bar, `/` (when not editing text) to jump focus to the quick-input bar, `Space` to toggle task completion, `Enter` to start inline auto-growing textarea editing (`Enter` saves, `Esc` cancels without closing the drawer), `ArrowLeft` / `ArrowRight` / `C` to collapse/expand/toggle parent rows, and `Delete` / `Backspace` to remove the focused row, while preserving row focus after every action.
+Entry rows SHALL support `ArrowUp` / `ArrowDown` focus navigation between visible rows and the quick-input bar, `/` (when not editing text) to jump focus to the quick-input bar, `Space` to toggle task completion, `Enter` to start inline auto-growing textarea editing (`Enter` saves, `Esc` cancels without closing the drawer), `Shift+Enter` to open an inline nested child input under the focused row (supporting `*`, `!`, `-`, `o` prefixes; `Enter` creates and selects the new child, `Esc` cancels), `ArrowLeft` / `ArrowRight` / `C` to collapse/expand/toggle parent rows, and `Delete` / `Backspace` to remove the focused row, while preserving row focus after every action.
 
 #### Scenario: Keyboard list navigation and task toggle
 - **WHEN** the user presses `ArrowUp` from the quick-input bar, navigates with `ArrowUp`/`ArrowDown`, and presses `Space` on a task row
@@ -91,7 +91,8 @@ Open `task` (`•`) and `priority` (`*`) entries SHALL expose a single hover/foc
 
 #### Scenario: Manual migrate to tomorrow or chosen future date
 - **WHEN** the user triggers the curved-arrow Move action on an open `task` or `priority` entry and confirms Tomorrow (or Today on a past view) or a valid future date
-- **THEN** the original entry is marked `migrated` (rendered with a muted curved-arrow icon and subtle `moved` label) and a new open entry is created on the target date
+- **THEN** the original entry (and its nested subtree) is marked `migrated` (rendered muted with a subtle `moved` label) and a linked copy of the subtree is created on the target date
+- **AND** triggering Undo move on a `migrated` entry deletes the target subtree and reopens the source subtree
 
 ### Requirement: Delete with 5-second undo toast and Ctrl+Z
 Deleting an entry SHALL remove it immediately and show a non-intrusive bottom `UndoToast` for `5` seconds; clicking Undo or pressing `Ctrl+Z` within that window SHALL restore the deleted subtree.

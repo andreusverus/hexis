@@ -35,7 +35,7 @@ export interface HexisState {
   refresh(): Promise<void>;
   setView(collection: CollectionType, date?: string): Promise<void>;
   shiftDate(days: number): Promise<void>;
-  addEntry(input: string, parentId?: string | null): Promise<void>;
+  addEntry(input: string, parentId?: string | null): Promise<Entry | null>;
   toggleDone(id: string): Promise<void>;
   editContent(id: string, content: string): Promise<void>;
   cycleEntryType(id: string, dir: 1 | -1): Promise<void>;
@@ -47,6 +47,7 @@ export interface HexisState {
   outdent(id: string): Promise<void>;
   reorder(id: string, prevId: string | null, nextId: string | null): Promise<void>;
   migrate(id: string, targetDate: string): Promise<void>;
+  unmigrate(id: string): Promise<void>;
   schedule(id: string, targetMonth: string | null): Promise<void>;
   toggleHabit(id: string): Promise<void>;
 }
@@ -122,17 +123,17 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       async addEntry(input, parentId = null) {
         const parsed = parseQuickInput(input);
         const content = parsed.content.slice(0, MAX_ENTRY_CONTENT_LENGTH);
-        if (!content) return;
+        if (!content) return null;
         const { collection, date } = get();
-        await mutate((d) =>
-          d.entries.create({
-            ...parsed,
-            content,
-            collection,
-            log_date: viewKey(collection, date),
-            parent_id: parentId,
-          }),
-        )();
+        const created = await need().entries.create({
+          ...parsed,
+          content,
+          collection,
+          log_date: viewKey(collection, date),
+          parent_id: parentId,
+        });
+        await sync();
+        return created;
       },
 
       async toggleDone(id) {
@@ -188,6 +189,7 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       outdent: (id) => mutate((d) => d.entries.outdent(id))(),
       reorder: (id, prevId, nextId) => mutate((d) => d.entries.reorder(id, prevId, nextId))(),
       migrate: (id, targetDate) => mutate((d) => d.entries.migrate(id, targetDate))(),
+      unmigrate: (id) => mutate((d) => d.entries.unmigrate(id))(),
       schedule: (id, targetMonth) => mutate((d) => d.entries.schedule(id, targetMonth))(),
       toggleHabit: (id) => mutate((d) => d.habits.toggle(id, get().date))(),
     };

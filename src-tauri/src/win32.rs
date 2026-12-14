@@ -13,17 +13,32 @@ impl Default for EdgeSide {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum DrawerSize {
+    #[default]
+    Compact,
+    Large,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlacementConfig {
     pub monitor_index: usize,
     pub edge: EdgeSide,
     pub offset_y_percent: f64,
+    #[serde(default)]
+    pub drawer_size: DrawerSize,
 }
 
 impl Default for PlacementConfig {
     fn default() -> Self {
-        Self { monitor_index: 0, edge: EdgeSide::Right, offset_y_percent: 50.0 }
+        Self {
+            monitor_index: 0,
+            edge: EdgeSide::Right,
+            offset_y_percent: 50.0,
+            drawer_size: DrawerSize::Compact,
+        }
     }
 }
 
@@ -37,6 +52,7 @@ impl PlacementConfig {
             } else {
                 self.offset_y_percent.clamp(0.0, 100.0)
             },
+            drawer_size: self.drawer_size,
         }
     }
 }
@@ -51,6 +67,10 @@ pub struct WorkArea {
 }
 
 impl WorkArea {
+    pub fn width(&self) -> i32 {
+        (self.right - self.left).max(0)
+    }
+
     pub fn height(&self) -> i32 {
         (self.bottom - self.top).max(0)
     }
@@ -109,9 +129,17 @@ pub fn compute_pill_rect(work: &WorkArea, placement: &PlacementConfig, scale: f6
 
 pub fn compute_drawer_rect(work: &WorkArea, placement: &PlacementConfig, scale: f64) -> WindowRect {
     let scale = scale_or_one(scale);
+    let work_w_logical = work.width() as f64 / scale;
     let work_h_logical = work.height() as f64 / scale;
-    let logical_h = 680.0f64.min((work_h_logical - 24.0).max(0.0));
-    rect(work, placement, scale, 364.0, logical_h)
+    let max_w = (work_w_logical - 24.0).max(0.0);
+    let max_h = (work_h_logical - 24.0).max(0.0);
+    let (target_w, height_ratio, min_h, max_cap_h): (f64, f64, f64, f64) = match placement.drawer_size {
+        DrawerSize::Compact => (364.0, 0.65, 460.0, 720.0),
+        DrawerSize::Large => (680.0, 0.80, 520.0, 920.0),
+    };
+    let logical_w = target_w.min(max_w);
+    let logical_h = (work_h_logical * height_ratio).clamp(min_h, max_cap_h).min(max_h);
+    rect(work, placement, scale, logical_w, logical_h)
 }
 
 pub fn snap_placement_for_rect(
@@ -146,7 +174,13 @@ pub fn snap_placement_for_rect(
     let work = monitor.work_area;
     let mid_x = (work.left + work.right) / 2;
     let edge = if cx < mid_x { EdgeSide::Left } else { EdgeSide::Right };
-    Some(PlacementConfig { monitor_index: monitor.index, edge, offset_y_percent: 50.0 }.clamped())
+    Some(PlacementConfig {
+        monitor_index: monitor.index,
+        edge,
+        offset_y_percent: 50.0,
+        drawer_size: DrawerSize::Compact,
+    }
+    .clamped())
 }
 
 #[cfg(target_os = "windows")]
@@ -157,8 +191,8 @@ pub fn apply_tool_window_style(hwnd: isize, no_activate: bool) {
         DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW,
+        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, GWL_STYLE, WS_EX_APPWINDOW,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU,
     };
     let hwnd = HWND(hwnd as *mut std::ffi::c_void);
     unsafe {
@@ -168,6 +202,11 @@ pub fn apply_tool_window_style(hwnd: isize, no_activate: bool) {
             new_style |= WS_EX_NOACTIVATE.0;
         }
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style as isize);
+
+        // Strip WS_SYSMENU so Alt+Space (or Alt then Space) never pops the Windows system menu.
+        let base_style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+        let clean_style = base_style & !(WS_SYSMENU.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0);
+        SetWindowLongPtrW(hwnd, GWL_STYLE, clean_style as isize);
 
         let no_round = DWMWCP_DONOTROUND.0 as u32;
         let _ = DwmSetWindowAttribute(
@@ -296,7 +335,7 @@ mod tests {
         WorkArea { left: 0, top: 0, right: 1920, bottom: 1040 }
     }
     fn cfg(edge: EdgeSide, offset: f64) -> PlacementConfig {
-        PlacementConfig { monitor_index: 0, edge, offset_y_percent: offset }
+        PlacementConfig { monitor_index: 0, edge, offset_y_percent: offset, drawer_size: DrawerSize::Compact }
     }
 
     #[test]
@@ -325,9 +364,14 @@ mod tests {
     #[test]
     fn drawer_height_clamped() {
         let r = compute_drawer_rect(&work(), &cfg(EdgeSide::Right, 50.0), 1.0);
-        assert_eq!((r.width, r.height), (364, 680));
+        assert_eq!((r.width, r.height), (364, 676));
+        let large = PlacementConfig { drawer_size: DrawerSize::Large, ..cfg(EdgeSide::Right, 50.0) };
+        let rl = compute_drawer_rect(&work(), &large, 1.0);
+        assert_eq!((rl.width, rl.height), (680, 832));
         let small = WorkArea { left: 0, top: 0, right: 800, bottom: 500 };
-        assert_eq!(compute_drawer_rect(&small, &cfg(EdgeSide::Right, 0.0), 1.0).height, 476);
+        assert_eq!(compute_drawer_rect(&small, &cfg(EdgeSide::Right, 0.0), 1.0).height, 460);
+        let tiny = WorkArea { left: 0, top: 0, right: 800, bottom: 400 };
+        assert_eq!(compute_drawer_rect(&tiny, &cfg(EdgeSide::Right, 0.0), 1.0).height, 376);
     }
 
     #[test]
@@ -336,7 +380,7 @@ mod tests {
         assert_eq!((r.width, r.height, r.x), (72, 168, 1848));
         let tall = WorkArea { left: 0, top: 0, right: 3840, bottom: 2160 };
         let d = compute_drawer_rect(&tall, &cfg(EdgeSide::Left, 0.0), 2.0);
-        assert_eq!((d.width, d.height), (728, 1360));
+        assert_eq!((d.width, d.height), (728, 1404));
         assert_eq!(compute_pill_rect(&work(), &cfg(EdgeSide::Right, 0.0), 0.0).width, 36);
     }
 

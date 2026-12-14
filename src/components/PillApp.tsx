@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { applyAppearance, loadSettings, type FontSizeId, type ThemeId } from "../lib/settings";
+import { applyAppearance, loadSettings, type ThemeId } from "../lib/settings";
 
 type EdgeSide = "left" | "right";
 
@@ -30,7 +30,7 @@ export function PillApp() {
     };
 
     track(
-      listen<{ theme: ThemeId; fontSize: FontSizeId }>("settings:updated", (event) => {
+      listen<{ theme: ThemeId }>("settings:updated", (event) => {
         applyAppearance(event.payload);
       }),
     );

@@ -48,8 +48,8 @@ Define these exact tokens in `src/styles/tokens.css`:
   - Vertical/stacked task progress `3/5` (`JetBrains Mono`, `12px`, `#E8E2D5`).
 
 ### 4.2 Floating Edge Drawer (`drawer` window)
-- **Card Width:** `340px` fixed.
-- **Card Height:** Up to `680px` (clamped to `workAreaHeight - 24px`), floating `12px` detached from the screen edge.
+- **Card Width:** `340px` (`Compact` default, `364px` window) or `656px` (`Large`, `680px` window), clamped to `workAreaWidth - 24px`.
+- **Card Height:** `65%` of `workAreaHeight` clamped `[460px, 720px]` (`Compact`) or `80%` clamped `[520px, 920px]` (`Large`), clamped to `workAreaHeight - 24px`, floating `12px` detached from the screen edge.
 - **Border & Radius:** `1px solid #26292E`, `border-radius: 12px`, subtle elevation shadow (`0 12px 32px rgba(0, 0, 0, 0.45)`).
 
 #### Internal Vertical Stack (Top to Bottom)

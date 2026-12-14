@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowLeft, ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { Tooltip } from "./Tooltip";
 import { formatFrequencyDetail, formatFrequencyMask, maskToWeekdays, weekdaysToMask } from "../lib/dates";
 import { useHexisStore } from "../stores/useHexisStore";
 import type { Habit } from "../types/models";
@@ -8,9 +9,9 @@ const DAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"] as const;
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
 const inputCls =
-  "rounded-[6px] border border-border-subtle bg-bg-base px-2.5 py-1 text-[13px] text-text-primary placeholder:text-text-muted focus:border-accent-blue focus:outline-none";
+  "rounded-[6px] border border-border-subtle bg-bg-base px-2.5 py-1 text-[13px] text-text-primary placeholder:text-text-muted focus:border-accent-blue focus:ring-1 focus:ring-accent-blue focus:outline-none";
 const iconBtnCls =
-  "flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none";
+  "flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40 focus:ring-1 focus:ring-accent-blue focus:outline-none";
 
 function WeekdayChips({
   days,
@@ -24,21 +25,21 @@ function WeekdayChips({
   return (
     <div className="flex items-center gap-1" role="group" aria-label={label}>
       {days.map((on, i) => (
-        <button
-          key={i}
-          type="button"
-          aria-pressed={on}
-          aria-label={DAY_NAMES[i]}
-          title={DAY_NAMES[i]}
-          onClick={() => onToggle(i)}
-          className={`flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border font-mono text-[11px] transition-colors focus:outline-none ${
-            on
-              ? "border-accent-blue bg-accent-blue-soft text-text-primary"
-              : "border-border-subtle bg-bg-elevated text-text-muted hover:text-text-primary"
-          }`}
-        >
-          {DAY_LABELS[i]}
-        </button>
+        <Tooltip key={i} content={DAY_NAMES[i]}>
+          <button
+            type="button"
+            aria-pressed={on}
+            aria-label={DAY_NAMES[i]}
+            onClick={() => onToggle(i)}
+            className={`flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border font-mono text-[11px] transition-colors focus:ring-1 focus:ring-accent-blue focus:outline-none ${
+              on
+                ? "border-accent-blue bg-accent-blue-soft text-text-primary"
+                : "border-border-subtle bg-bg-elevated text-text-muted hover:text-text-primary"
+            }`}
+          >
+            {DAY_LABELS[i]}
+          </button>
+        </Tooltip>
       ))}
     </div>
   );
@@ -128,7 +129,7 @@ function ManageHabitRow({
             aria-pressed={selected}
             aria-label={`Select ${habit.name}`}
             onClick={onToggleSelect}
-            className={`w-[16px] shrink-0 cursor-pointer text-center font-mono text-[14px] transition-colors focus:outline-none ${
+            className={`w-[16px] shrink-0 cursor-pointer text-center font-mono text-[14px] transition-colors focus:ring-1 focus:ring-accent-blue focus:outline-none ${
               selected ? "text-accent-blue" : "text-text-muted hover:text-text-primary"
             }`}
           >
@@ -137,7 +138,7 @@ function ManageHabitRow({
           <button
             type="button"
             onClick={onToggleEdit}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left focus:outline-none"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left focus:ring-1 focus:ring-accent-blue focus:outline-none"
           >
             {habit.icon && habit.icon !== "•" && (
               <span aria-hidden="true" className="shrink-0 text-[13px]">
@@ -148,17 +149,16 @@ function ManageHabitRow({
           </button>
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          <span
-            title={formatFrequencyDetail(habit.frequency_mask)}
-            className="font-mono text-[11px] text-text-muted"
-          >
-            {formatFrequencyMask(habit.frequency_mask)}
-          </span>
+          <Tooltip content={formatFrequencyDetail(habit.frequency_mask)}>
+            <span className="font-mono text-[11px] text-text-muted">
+              {formatFrequencyMask(habit.frequency_mask)}
+            </span>
+          </Tooltip>
           <button
             type="button"
             aria-expanded={false}
             onClick={onToggleEdit}
-            className="cursor-pointer rounded-[5px] px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary focus:outline-none"
+            className="cursor-pointer rounded-[5px] px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
           >
             Edit
           </button>
@@ -177,7 +177,7 @@ function ManageHabitRow({
           onChange={(e) => setName(e.target.value)}
           onBlur={commitName}
           onKeyDown={onNameKeyDown}
-          className="min-w-0 flex-1 border-b border-accent-blue bg-transparent py-0.5 text-[14px] text-text-primary focus:outline-none"
+          className="min-w-0 flex-1 border-b border-accent-blue bg-transparent py-0.5 text-[14px] text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
         />
         <button
           type="button"
@@ -203,23 +203,24 @@ function ManageHabitRow({
             commitName();
             onToggleEdit();
           }}
-          className="cursor-pointer rounded-[5px] px-1.5 py-0.5 font-mono text-[11px] text-accent-blue hover:bg-accent-blue-soft focus:outline-none"
+          className="cursor-pointer rounded-[5px] px-1.5 py-0.5 font-mono text-[11px] text-accent-blue hover:bg-accent-blue-soft focus:ring-1 focus:ring-accent-blue focus:outline-none"
         >
           Done
         </button>
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          aria-expanded={daysOpen}
-          title={formatFrequencyDetail(habit.frequency_mask)}
-          onClick={() => setDaysOpen((o) => !o)}
-          className="cursor-pointer font-mono text-[11px] text-text-muted transition-colors hover:text-text-primary focus:outline-none"
-        >
-          Days: <span className="text-text-primary">{formatFrequencyMask(habit.frequency_mask)}</span>{" "}
-          <span className="text-accent-blue">{daysOpen ? "Hide" : "Change"}</span>
-        </button>
+        <Tooltip content={formatFrequencyDetail(habit.frequency_mask)}>
+          <button
+            type="button"
+            aria-expanded={daysOpen}
+            onClick={() => setDaysOpen((o) => !o)}
+            className="cursor-pointer font-mono text-[11px] text-text-muted transition-colors hover:text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
+          >
+            Days: <span className="text-text-primary">{formatFrequencyMask(habit.frequency_mask)}</span>{" "}
+            <span className="text-accent-blue">{daysOpen ? "Hide" : "Change"}</span>
+          </button>
+        </Tooltip>
 
         <button
           type="button"
@@ -227,7 +228,7 @@ function ManageHabitRow({
             onToggleEdit();
             void deleteHabits([habit.id]);
           }}
-          className="shrink-0 cursor-pointer rounded-[6px] px-1.5 py-0.5 font-mono text-[11px] text-text-muted hover:bg-bg-elevated hover:text-text-primary focus:outline-none"
+          className="shrink-0 cursor-pointer rounded-[6px] px-1.5 py-0.5 font-mono text-[11px] text-text-muted hover:bg-bg-elevated hover:text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
         >
           Delete
         </button>
@@ -357,6 +358,10 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
     const rows = panelRef.current?.querySelectorAll<HTMLElement>("[data-habit-row]");
     if (!rows || rows.length === 0) return;
     e.preventDefault();
+    if (e.key === "ArrowUp" && index === 0) {
+      panelRef.current?.querySelector<HTMLElement>("[data-habits-header] button")?.focus();
+      return;
+    }
     const nextIndex = e.key === "ArrowDown" ? (index + 1) % rows.length : (index - 1 + rows.length) % rows.length;
     rows[nextIndex].focus({ preventScroll: true });
   };
@@ -421,13 +426,34 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
         open ? "pointer-events-auto" : "pointer-events-none"
       }`}
     >
-      <div className="flex h-[40px] shrink-0 items-center justify-between border-b border-border-subtle px-3">
+      <div
+        data-habits-header
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+            if (buttons.length < 2) return;
+            e.preventDefault();
+            const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+            const nextIdx =
+              e.key === "ArrowRight" ? (idx + 1) % buttons.length : (idx - 1 + buttons.length) % buttons.length;
+            buttons[nextIdx].focus();
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            const target =
+              mode === "checkin"
+                ? panelRef.current?.querySelector<HTMLElement>("[data-habit-row], [data-habit-empty-cta]")
+                : addInputRef.current;
+            target?.focus({ preventScroll: true });
+          }
+        }}
+        className="flex h-[40px] shrink-0 items-center justify-between border-b border-border-subtle px-3"
+      >
         <div className="flex items-center gap-2">
           <button
             type="button"
             aria-label="Back to daily log"
             onClick={handleClose}
-            className="flex h-[24px] w-[24px] cursor-pointer items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary focus:outline-none"
+            className="flex h-[24px] w-[24px] cursor-pointer items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
           >
             <ArrowLeft size={14} strokeWidth={1.75} />
           </button>
@@ -440,7 +466,7 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
         <button
           type="button"
           onClick={() => setMode((m) => (m === "checkin" ? "manage" : "checkin"))}
-          className={`cursor-pointer rounded-[6px] px-2 py-0.5 font-mono text-[11px] transition-colors focus:outline-none ${
+          className={`cursor-pointer rounded-[6px] px-2 py-0.5 font-mono text-[11px] transition-colors focus:ring-1 focus:ring-accent-blue focus:outline-none ${
             mode === "manage"
               ? "border border-accent-blue bg-accent-blue-soft text-accent-blue"
               : "border border-border-subtle bg-bg-elevated text-text-muted hover:text-text-primary"
@@ -461,7 +487,7 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
                 type="button"
                 data-habit-empty-cta
                 onClick={() => setMode("manage")}
-                className="flex cursor-pointer items-center gap-1 rounded-[6px] border border-accent-blue bg-accent-blue-soft px-2.5 py-1 font-mono text-[11px] text-accent-blue transition-colors hover:bg-accent-blue/20 focus:outline-none"
+                className="flex cursor-pointer items-center gap-1 rounded-[6px] border border-accent-blue bg-accent-blue-soft px-2.5 py-1 font-mono text-[11px] text-accent-blue transition-colors hover:bg-accent-blue/20 focus:ring-1 focus:ring-accent-blue focus:outline-none"
               >
                 <Plus size={13} strokeWidth={1.75} />
                 <span>{allHabits.length === 0 ? "Add habit" : "Manage habits"}</span>
@@ -477,7 +503,7 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
                 aria-label={`${h.name}${h.streak > 0 ? `, streak ${h.streak}` : ""}${h.completedToday ? ", completed" : ""}`}
                 onClick={() => void toggleHabit(h.id)}
                 onKeyDown={(e) => handleCheckinKeyDown(e, i)}
-                className={`flex min-h-[42px] w-full shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-[8px] border border-border-subtle px-2.5 py-2 text-left transition-colors focus:ring-1 focus:ring-accent-blue focus:outline-none ${
+                className={`flex min-h-[42px] w-full shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-[8px] border border-border-subtle px-2.5 py-2 text-left transition-colors focus:ring-1 focus:ring-accent-blue focus:ring-1 focus:ring-accent-blue focus:outline-none ${
                   h.completedToday
                     ? "bg-bg-elevated/30 text-text-muted"
                     : "bg-bg-elevated/70 text-text-primary hover:bg-bg-elevated"
@@ -527,31 +553,32 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
               <button
                 type="submit"
                 disabled={!canAdd}
-                className="shrink-0 cursor-pointer rounded-[6px] border border-accent-blue px-2.5 py-1 font-mono text-[11px] text-accent-blue disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none"
+                className="shrink-0 cursor-pointer rounded-[6px] border border-accent-blue px-2.5 py-1 font-mono text-[11px] text-accent-blue disabled:cursor-not-allowed disabled:opacity-40 focus:ring-1 focus:ring-accent-blue focus:outline-none"
               >
                 Add
               </button>
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                aria-expanded={customDaysOpen}
-                title={newMask === 0 ? "Pick at least one day" : formatFrequencyDetail(newMask)}
-                onClick={() => setCustomDaysOpen((o) => !o)}
-                className="cursor-pointer font-mono text-[11px] text-text-muted transition-colors hover:text-text-primary focus:outline-none"
-              >
-                Schedule:{" "}
-                <span className="text-text-primary">
-                  {newMask === 0 ? "Pick a day" : formatFrequencyMask(newMask)}
-                </span>{" "}
-                <span className="text-accent-blue">{customDaysOpen ? "Hide" : "Custom"}</span>
-              </button>
+              <Tooltip content={newMask === 0 ? "Pick at least one day" : formatFrequencyDetail(newMask)}>
+                <button
+                  type="button"
+                  aria-expanded={customDaysOpen}
+                  onClick={() => setCustomDaysOpen((o) => !o)}
+                  className="cursor-pointer font-mono text-[11px] text-text-muted transition-colors hover:text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
+                >
+                  Schedule:{" "}
+                  <span className="text-text-primary">
+                    {newMask === 0 ? "Pick a day" : formatFrequencyMask(newMask)}
+                  </span>{" "}
+                  <span className="text-accent-blue">{customDaysOpen ? "Hide" : "Custom"}</span>
+                </button>
+              </Tooltip>
               {newMask !== 127 && (
                 <button
                   type="button"
                   onClick={() => setNewDays(maskToWeekdays(127))}
-                  className="cursor-pointer font-mono text-[11px] text-text-muted hover:text-text-primary focus:outline-none"
+                  className="cursor-pointer font-mono text-[11px] text-text-muted hover:text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
                 >
                   Reset Daily
                 </button>
@@ -577,7 +604,7 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
                     onClick={() =>
                       setSelectedIds(allSelected ? [] : allHabits.map((h) => h.id))
                     }
-                    className="cursor-pointer text-text-muted hover:text-text-primary focus:outline-none"
+                    className="cursor-pointer text-text-muted hover:text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
                   >
                     {allSelected ? "Clear" : "All"}
                   </button>
@@ -587,7 +614,7 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
                     type="button"
                     aria-expanded={bulkDaysOpen}
                     onClick={() => setBulkDaysOpen((o) => !o)}
-                    className={`cursor-pointer rounded-[5px] border px-2 py-0.5 font-mono text-[11px] transition-colors focus:outline-none ${
+                    className={`cursor-pointer rounded-[5px] border px-2 py-0.5 font-mono text-[11px] transition-colors focus:ring-1 focus:ring-accent-blue focus:outline-none ${
                       bulkDaysOpen
                         ? "border-accent-blue bg-accent-blue-soft text-accent-blue"
                         : "border-border-subtle bg-bg-base text-text-primary hover:border-accent-blue/60"
@@ -598,7 +625,7 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
                   <button
                     type="button"
                     onClick={handleBulkDelete}
-                    className="cursor-pointer rounded-[5px] border border-border-subtle bg-bg-base px-2 py-0.5 font-mono text-[11px] text-text-primary hover:border-accent-blue/60 focus:outline-none"
+                    className="cursor-pointer rounded-[5px] border border-border-subtle bg-bg-base px-2 py-0.5 font-mono text-[11px] text-text-primary hover:border-accent-blue/60 focus:ring-1 focus:ring-accent-blue focus:outline-none"
                   >
                     Delete
                   </button>
@@ -616,7 +643,7 @@ export function HabitsDrawer({ open, onClose }: HabitsDrawerProps) {
                     type="button"
                     disabled={bulkMask === 0}
                     onClick={applyBulkDays}
-                    className="shrink-0 cursor-pointer rounded-[5px] border border-accent-blue px-2 py-0.5 font-mono text-[11px] text-accent-blue disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none"
+                    className="shrink-0 cursor-pointer rounded-[5px] border border-accent-blue px-2 py-0.5 font-mono text-[11px] text-accent-blue disabled:cursor-not-allowed disabled:opacity-40 focus:ring-1 focus:ring-accent-blue focus:outline-none"
                   >
                     Apply
                   </button>

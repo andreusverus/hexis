@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ChevronRight, Settings } from "lucide-react";
 import { DateNav } from "./components/DateNav";
+import { Tooltip } from "./components/Tooltip";
 import { DrawerShell } from "./components/DrawerShell";
 import { EntryTree } from "./components/EntryTree";
 import { HabitsDrawer } from "./components/HabitsDrawer";
@@ -99,22 +100,22 @@ export function App() {
     <DrawerShell
       headerCenter={<DateNav />}
       headerActions={
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label="Settings"
-          aria-expanded={settingsOpen}
-          title={`Settings (${settings.settingsShortcut})`}
-          onClick={() => {
-            setHabitsOpen(false);
-            setSettingsOpen((o) => !o);
-          }}
-          className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-bg-elevated focus:outline-none ${
-            settingsOpen ? "text-accent-blue" : "text-text-muted"
-          }`}
-        >
-          <Settings size={14} strokeWidth={1.75} />
-        </button>
+        <Tooltip content={`Settings (${settings.settingsShortcut})`} side="bottom">
+          <button
+            type="button"
+            aria-label="Settings"
+            aria-expanded={settingsOpen}
+            onClick={() => {
+              setHabitsOpen(false);
+              setSettingsOpen((o) => !o);
+            }}
+            className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-bg-elevated focus:ring-1 focus:ring-accent-blue focus:outline-none ${
+              settingsOpen ? "text-accent-blue" : "text-text-muted"
+            }`}
+          >
+            <Settings size={14} strokeWidth={1.75} />
+          </button>
+        </Tooltip>
       }
       footer={
         <>
@@ -123,31 +124,33 @@ export function App() {
               {stats.done}/{stats.total} tasks
             </span>
             {isDaily && (
-              <button
-                type="button"
-                aria-expanded={habitsOpen}
-                title={`Daily habits (${settings.habitsShortcut})`}
-                onClick={() => {
-                  setSettingsOpen(false);
-                  setHabitsOpen((o) => !o);
-                }}
-                className={`flex h-[24px] cursor-pointer items-center gap-1 rounded-[6px] border px-2 font-mono text-[11px] transition-colors focus:outline-none ${
-                  habitsOpen
-                    ? "border-accent-blue bg-accent-blue-soft text-accent-blue"
-                    : allHabitsDone
-                      ? "border-accent-blue/70 bg-accent-blue-soft text-text-primary hover:border-accent-blue"
-                      : "border-border-subtle bg-bg-elevated text-text-primary hover:border-accent-blue/60 hover:text-accent-blue"
-                }`}
-              >
-                <span>
-                  {habitsDone}/{habits.length} habits
-                </span>
-                <ChevronRight
-                  size={12}
-                  strokeWidth={2}
-                  className={`transition-transform duration-150 ${habitsOpen ? "rotate-180 text-accent-blue" : "text-text-muted"}`}
-                />
-              </button>
+              <Tooltip content={`Daily habits (${settings.habitsShortcut})`} side="top">
+                <button
+                  type="button"
+                  data-footer-habits
+                  aria-expanded={habitsOpen}
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setHabitsOpen((o) => !o);
+                  }}
+                  className={`flex h-[24px] cursor-pointer items-center gap-1 rounded-[6px] border px-2 font-mono text-[11px] transition-colors focus:ring-1 focus:ring-accent-blue focus:outline-none ${
+                    habitsOpen
+                      ? "border-accent-blue bg-accent-blue-soft text-accent-blue"
+                      : allHabitsDone
+                        ? "border-accent-blue/70 bg-accent-blue-soft text-text-primary hover:border-accent-blue"
+                        : "border-border-subtle bg-bg-elevated text-text-primary hover:border-accent-blue/60 hover:text-accent-blue"
+                  }`}
+                >
+                  <span>
+                    {habitsDone}/{habits.length} habits
+                  </span>
+                  <ChevronRight
+                    size={12}
+                    strokeWidth={2}
+                    className={`transition-transform duration-150 ${habitsOpen ? "rotate-180 text-accent-blue" : "text-text-muted"}`}
+                  />
+                </button>
+              </Tooltip>
             )}
           </span>
           <span>{settings.globalShortcut}</span>

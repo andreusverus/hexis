@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { Calendar, ChevronDown, ChevronRight, Redo2, Trash2, Undo2 } from "lucide-react";
+import { Tooltip } from "./Tooltip";
 import { resolveMigrateBounds } from "../lib/dates";
 import { resolveDropNeighbors, resolveSiblingMove } from "../lib/entryReorder";
 import { MAX_ENTRY_CONTENT_LENGTH } from "../lib/parser";
@@ -139,8 +140,14 @@ export function EntryRow({
       e.preventDefault();
       const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-entry-row]"));
       const idx = rows.indexOf(e.currentTarget);
-      if (e.key === "ArrowUp" && idx > 0) {
-        rows[idx - 1].focus();
+      if (e.key === "ArrowUp") {
+        if (idx > 0) rows[idx - 1].focus();
+        else {
+          const headerTarget =
+            document.querySelector<HTMLElement>("[data-header-today]") ??
+            document.querySelector<HTMLElement>("header button:not(:disabled)");
+          headerTarget?.focus();
+        }
       } else if (e.key === "ArrowDown") {
         if (idx >= 0 && idx < rows.length - 1) rows[idx + 1].focus();
         else document.querySelector<HTMLElement>("[data-quick-input]")?.focus();
@@ -300,7 +307,7 @@ export function EntryRow({
           disabled={!canToggleTask}
           aria-label={canToggleTask ? (isDone ? "Mark task open" : "Mark task done") : undefined}
           onClick={() => canToggleTask && void toggleDone(node.id)}
-          className={`mt-[1px] w-[18px] shrink-0 text-center font-mono text-[var(--font-entry-size)] leading-[1.35] select-none focus:outline-none ${
+          className={`mt-[1px] w-[18px] shrink-0 text-center font-mono text-[15px] leading-[1.35] select-none focus:outline-none ${
             canToggleTask ? "cursor-pointer hover:text-accent-blue" : "cursor-default"
           } ${
             isMuted || parentDone
@@ -332,7 +339,7 @@ export function EntryRow({
             onKeyDown={handleEditKeyDown}
             onBlur={() => commitEdit(false)}
             aria-label="Edit entry content"
-            className="min-w-0 flex-1 resize-none overflow-hidden border-b border-accent-blue bg-transparent px-0 text-[var(--font-entry-size)] leading-[1.45] text-text-primary focus:outline-none"
+            className="min-w-0 flex-1 resize-none overflow-hidden border-b border-accent-blue bg-transparent px-0 text-[15px] leading-[1.45] text-text-primary focus:outline-none"
           />
         ) : (
           <div className="min-w-0 flex-1">
@@ -341,7 +348,7 @@ export function EntryRow({
                 setDraft(node.content);
                 setEditing(true);
               }}
-              className={`cursor-text break-words text-[var(--font-entry-size)] leading-[1.45] ${
+              className={`cursor-text break-words text-[15px] leading-[1.45] ${
                 node.content.length > 70 && !textExpanded
                   ? "line-clamp-2 overflow-hidden"
                   : "block"
@@ -378,39 +385,42 @@ export function EntryRow({
         {!editing && (
           <span className="flex shrink-0 items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
           {canMigrate && (
-            <button
-              type="button"
-              title={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}
-              aria-label={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}
-              onClick={() => {
-                setTargetDate(migrateBounds.defaultDate);
-                setActivePopover(isMigrateOpen ? null : node.id);
-              }}
-              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
-            >
-              <Redo2 size={13} strokeWidth={1.75} />
-            </button>
+            <Tooltip content={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}>
+              <button
+                type="button"
+                aria-label={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}
+                onClick={() => {
+                  setTargetDate(migrateBounds.defaultDate);
+                  setActivePopover(isMigrateOpen ? null : node.id);
+                }}
+                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
+              >
+                <Redo2 size={13} strokeWidth={1.75} />
+              </button>
+            </Tooltip>
           )}
           {isMigrated && (
+            <Tooltip content="Undo move">
+              <button
+                type="button"
+                aria-label="Undo move"
+                onClick={() => void unmigrate(node.id)}
+                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
+              >
+                <Undo2 size={13} strokeWidth={1.75} />
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip content="Delete">
             <button
               type="button"
-              title="Undo move"
-              aria-label="Undo move"
-              onClick={() => void unmigrate(node.id)}
+              aria-label="Delete entry"
+              onClick={() => void deleteEntry(node.id)}
               className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
             >
-              <Undo2 size={13} strokeWidth={1.75} />
+              <Trash2 size={13} strokeWidth={1.75} />
             </button>
-          )}
-          <button
-            type="button"
-            title="Delete"
-            aria-label="Delete entry"
-            onClick={() => void deleteEntry(node.id)}
-            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
-          >
-            <Trash2 size={13} strokeWidth={1.75} />
-          </button>
+          </Tooltip>
         </span>
         )}
       </div>

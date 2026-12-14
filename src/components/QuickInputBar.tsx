@@ -74,10 +74,27 @@ export function QuickInputBar() {
       e.currentTarget.selectionStart === 0 &&
       e.currentTarget.selectionEnd === 0
     ) {
+      e.preventDefault();
       const rows = document.querySelectorAll<HTMLElement>("[data-entry-row]");
       if (rows.length > 0) {
-        e.preventDefault();
         rows[rows.length - 1].focus();
+      } else {
+        const headerTarget =
+          document.querySelector<HTMLElement>("[data-header-today]") ??
+          document.querySelector<HTMLElement>("header button:not(:disabled)");
+        headerTarget?.focus();
+      }
+      return;
+    }
+    if (
+      e.key === "ArrowDown" &&
+      e.currentTarget.selectionStart === value.length &&
+      e.currentTarget.selectionEnd === value.length
+    ) {
+      const habitsBtn = document.querySelector<HTMLElement>("[data-footer-habits]");
+      if (habitsBtn) {
+        e.preventDefault();
+        habitsBtn.focus();
       }
       return;
     }
@@ -104,7 +121,7 @@ export function QuickInputBar() {
       className="flex h-[44px] shrink-0 items-center gap-1.5 border-t border-border-subtle bg-bg-elevated px-3 transition-colors focus-within:border-t-accent-blue"
     >
       <span
-        className={`inline-block w-[14px] shrink-0 text-center font-mono text-[var(--font-entry-size)] select-none ${TYPE_COLOR[entryType]}`}
+        className={`inline-block w-[14px] shrink-0 text-center font-mono text-[15px] select-none ${TYPE_COLOR[entryType]}`}
       >
         {entryType === "event" ? (
           <Calendar size={13} strokeWidth={1.75} className="inline-block align-[-2px]" />
@@ -122,7 +139,7 @@ export function QuickInputBar() {
         onKeyDown={handleKeyDown}
         placeholder="Add task... (*, !, -, o)"
         aria-label="Quick capture entry"
-        className="min-w-0 flex-1 bg-transparent text-[var(--font-entry-size)] leading-[1.45] text-text-primary placeholder:text-text-muted focus:outline-none"
+        className="min-w-0 flex-1 bg-transparent text-[15px] leading-[1.45] text-text-primary placeholder:text-text-muted focus:outline-none"
       />
       {value.length >= 200 && (
         <span

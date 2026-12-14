@@ -48,11 +48,11 @@ Update checkboxes (`[x]`) as each task is completed and verified. Do not skip ah
 - [x] Wire Check-in mode (`○`/`●` circle, calm muted strikethrough done state, streak `· n`, keyboard `↑`/`↓` + `Space`/`Enter`).
 - [x] Build Manage mode inside `HabitsDrawer.tsx`: single-field Daily add form + collapsible custom weekday picker, compact schedule badge (`Daily`, `Weekdays`, `Weekends`, `3/wk`–`6/wk` + hover tooltip), in-place inline edit (rename, `↑`/`↓` reorder, collapsible days, `Delete` with 5s `UndoToast` / `Ctrl+Z`), and multi-select bulk `Days` + bulk `Delete`.
 
-## Phase 5: Settings, Hotkeys, Font Size & Tricolor Themes
+## Phase 5: Settings, Hotkeys & Tricolor Themes
 - [x] Remove `Inbox` / `Future Log` collections and `schedule` (`<`) code paths (`Daily` log only).
-- [x] Build `src/lib/settings.ts` (`tauri-plugin-store` `settings.json` persistence, 4 curated 3-color tricolor theme presets, `S`/`M`/`L` font size presets, and customizable hotkey validation/conflict guard).
+- [x] Build `src/lib/settings.ts` (`tauri-plugin-store` `settings.json` persistence, 4 curated 3-color tricolor theme presets, and customizable hotkey validation/conflict guard).
 - [x] Wire Rust startup hydration, dynamic `set_global_shortcut` re-registration, and `set_launch_on_boot` (`tauri-plugin-autostart`).
-- [x] Build slide-over `SettingsDrawer.tsx` triggered from a header gear icon (edge side Left/Right, monitor selector, launch-on-boot toggle, Global & Habits hotkey recorders, S/M/L font size, 3-color theme swatches) and sync live tokens/shortcuts across `App.tsx` and `PillApp.tsx`.
+- [x] Build slide-over `SettingsDrawer.tsx` triggered from a header gear icon (edge side Left/Right, monitor selector, launch-on-boot toggle, Global & Habits hotkey recorders, 3-color theme swatches) and sync live tokens/shortcuts across `App.tsx` and `PillApp.tsx`.
 
 ## Phase 6: Polish, Keyboard QA & Windows Packaging
 - [ ] Audit against `docs/UI_DESIGN_HEXIS.md` anti-slop rules (colors, spacing, zero clutter).

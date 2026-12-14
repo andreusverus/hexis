@@ -29,8 +29,8 @@ Animating a transparent WebView2 window's width on Windows via `SetWindowPos` ca
 - **Role:** Shows compact task progress (`3/5`) and grip dot. Clicking it calls the Rust command `open_drawer`.
 
 ### Window 2: `drawer` (Floating Edge Drawer)
-- **Dimensions:** Fixed `364px` wide × `min(720px, workAreaHeight - 24px)` tall (`transparent: true`, `decorations: false`, `alwaysOnTop: true`, `skipTaskbar: true`, `visible: false` on startup).
-- **Layout:** Contains a `340px` floating card with `12px` margin from the screen edge so subtle borders/shadows never clip.
+- **Dimensions:** `Compact` default `364px` wide × `65%` `workAreaHeight` (`[460px, 720px]`), or `Large` `680px` wide × `80%` `workAreaHeight` (`[520px, 920px]`), both clamped to `workArea - 24px` (`transparent: true`, `decorations: false`, `alwaysOnTop: true`, `skipTaskbar: true`, `visible: false` on startup).
+- **Layout:** Contains a fluid floating card (`340px` Compact / `656px` Large) with `12px` margin from the screen edge so subtle borders/shadows never clip.
 - **Animation:**
   - When `open_drawer` is invoked: Rust captures the previous foreground HWND, positions the window only if bounds changed, disables click-through (`set_ignore_cursor_events(false)`), focuses `drawer`, emits `drawer:open`, and CSS slides the card in (`translateX(100%)` → `translateX(0)` over `180ms cubic-bezier(0.16, 1, 0.3, 1)`).
   - When closing: Rust emits `drawer:close`, CSS slides out (`150ms`), and after transition completes, frontend calls `hide_drawer` which keeps the WebView2 surface warm (`set_ignore_cursor_events(true)` instead of `ShowWindow(SW_HIDE)` to avoid white-flash repaints) and restores focus to the previous foreground app if `drawer` still holds focus.

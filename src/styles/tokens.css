@@ -24,25 +24,6 @@
   --ease-drawer: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-open: 180ms;
   --duration-close: 150ms;
-
-  /* Dynamic Typography */
-  --font-entry-size: 15px;
-  --font-meta-size: 12px;
-}
-
-:root[data-font-size="s"] {
-  --font-entry-size: 13px;
-  --font-meta-size: 11px;
-}
-
-:root[data-font-size="m"] {
-  --font-entry-size: 15px;
-  --font-meta-size: 12px;
-}
-
-:root[data-font-size="l"] {
-  --font-entry-size: 17px;
-  --font-meta-size: 13px;
 }
 
 :root[data-theme="cream-amber"] {
@@ -67,15 +48,15 @@
   --accent-orange: #2fb67c;
 }
 
-:root[data-theme="ink-crimson"] {
+:root[data-theme="ink-pink"] {
   --bg-base: #f4f1ea;
   --bg-elevated: #ebe6dc;
   --border-subtle: #d6cfc2;
   --text-primary: #1f1e1c;
   --text-muted: #767067;
-  --accent-blue: #d13b3b;
-  --accent-blue-soft: rgba(209, 59, 59, 0.14);
-  --accent-orange: #d13b3b;
+  --accent-blue: #d63384;
+  --accent-blue-soft: rgba(214, 51, 132, 0.14);
+  --accent-orange: #d63384;
 }
 
 @theme {

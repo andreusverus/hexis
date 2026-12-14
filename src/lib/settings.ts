@@ -1,18 +1,18 @@
 import { LazyStore } from "@tauri-apps/plugin-store";
 
 export type EdgeSide = "left" | "right";
-export type FontSizeId = "s" | "m" | "l";
-export type ThemeId = "sand-blue" | "cream-amber" | "fog-mint" | "ink-crimson";
+export type DrawerSizeId = "compact" | "large";
+export type ThemeId = "sand-blue" | "cream-amber" | "fog-mint" | "ink-pink";
 
 export interface HexisSettings {
   edge: EdgeSide;
   monitorIndex: number;
   offsetYPercent: number;
+  drawerSize: DrawerSizeId;
   launchOnBoot: boolean;
   globalShortcut: string;
   habitsShortcut: string;
   settingsShortcut: string;
-  fontSize: FontSizeId;
   theme: ThemeId;
 }
 
@@ -26,29 +26,28 @@ export const TRICOLOR_THEMES: readonly TricolorTheme[] = [
   { id: "sand-blue", label: "Charcoal · Sand · Blue", swatches: ["#141517", "#E8E2D5", "#2E7CF6"] },
   { id: "cream-amber", label: "Obsidian · Cream · Amber", swatches: ["#121210", "#F2E9D8", "#E59A2E"] },
   { id: "fog-mint", label: "Slate · Fog · Mint", swatches: ["#121619", "#DCE3E8", "#2FB67C"] },
-  { id: "ink-crimson", label: "Paper · Ink · Crimson", swatches: ["#F4F1EA", "#1F1E1C", "#D13B3B"] },
+  { id: "ink-pink", label: "Paper · Ink · Pink", swatches: ["#F4F1EA", "#1F1E1C", "#D63384"] },
 ] as const;
 
-export const FONT_SIZES: readonly { id: FontSizeId; label: string; entryPx: number }[] = [
-  { id: "s", label: "S", entryPx: 13 },
-  { id: "m", label: "M", entryPx: 15 },
-  { id: "l", label: "L", entryPx: 17 },
+export const DRAWER_SIZES: readonly { id: DrawerSizeId; label: string }[] = [
+  { id: "compact", label: "Compact" },
+  { id: "large", label: "Large" },
 ] as const;
 
 export const DEFAULT_SETTINGS: HexisSettings = {
   edge: "right",
   monitorIndex: 0,
   offsetYPercent: 50,
+  drawerSize: "compact",
   launchOnBoot: false,
   globalShortcut: "Alt+Q",
   habitsShortcut: "Alt+H",
   settingsShortcut: "Alt+S",
-  fontSize: "m",
   theme: "sand-blue",
 };
 
 const VALID_THEMES = new Set<string>(TRICOLOR_THEMES.map((t) => t.id));
-const VALID_FONTS = new Set<string>(FONT_SIZES.map((f) => f.id));
+const VALID_DRAWER_SIZES = new Set<string>(DRAWER_SIZES.map((d) => d.id));
 const MODIFIER_KEYS = new Set(["Alt", "Control", "Shift", "Meta", "OS"]);
 
 export interface ShortcutKeyInput {
@@ -71,6 +70,10 @@ export function normalizeSettings(raw: Partial<HexisSettings> | null | undefined
       typeof raw.offsetYPercent === "number" && Number.isFinite(raw.offsetYPercent)
         ? Math.min(100, Math.max(0, raw.offsetYPercent))
         : DEFAULT_SETTINGS.offsetYPercent,
+    drawerSize:
+      typeof raw.drawerSize === "string" && VALID_DRAWER_SIZES.has(raw.drawerSize)
+        ? (raw.drawerSize as DrawerSizeId)
+        : DEFAULT_SETTINGS.drawerSize,
     launchOnBoot: typeof raw.launchOnBoot === "boolean" ? raw.launchOnBoot : DEFAULT_SETTINGS.launchOnBoot,
     globalShortcut:
       typeof raw.globalShortcut === "string" && raw.globalShortcut.trim().length > 0
@@ -84,10 +87,6 @@ export function normalizeSettings(raw: Partial<HexisSettings> | null | undefined
       typeof raw.settingsShortcut === "string" && raw.settingsShortcut.trim().length > 0
         ? raw.settingsShortcut.trim()
         : DEFAULT_SETTINGS.settingsShortcut,
-    fontSize:
-      typeof raw.fontSize === "string" && VALID_FONTS.has(raw.fontSize)
-        ? (raw.fontSize as FontSizeId)
-        : DEFAULT_SETTINGS.fontSize,
     theme:
       typeof raw.theme === "string" && VALID_THEMES.has(raw.theme)
         ? (raw.theme as ThemeId)
@@ -133,10 +132,10 @@ export function validateShortcutPair(next: string, other: string | readonly stri
   return null;
 }
 
-export function applyAppearance(settings: Pick<HexisSettings, "theme" | "fontSize">): void {
+export function applyAppearance(settings: Pick<HexisSettings, "theme">): void {
   if (typeof document === "undefined") return;
   document.documentElement.dataset.theme = settings.theme;
-  document.documentElement.dataset.fontSize = settings.fontSize;
+  delete document.documentElement.dataset.fontSize;
 }
 
 const store = new LazyStore("settings.json");

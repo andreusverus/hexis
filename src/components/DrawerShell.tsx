@@ -10,6 +10,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Pin, X } from "lucide-react";
+import { Tooltip } from "./Tooltip";
 
 type EdgeSide = "left" | "right";
 
@@ -211,13 +212,34 @@ export function DrawerShell({ headerCenter, headerActions, children, footer }: D
           transitionDuration: closing ? "150ms" : "180ms",
           transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
         }}
-        className="flex h-full w-[340px] flex-col overflow-hidden rounded-[12px] border border-border-subtle bg-bg-base text-text-primary shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+        className="flex h-full w-full flex-col overflow-hidden rounded-[12px] border border-border-subtle bg-bg-base text-text-primary shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
       >
         <header
           onPointerDown={handleHeaderPointerDown}
           onPointerMove={handleHeaderPointerMove}
           onPointerUp={endHeaderDrag}
           onPointerCancel={endHeaderDrag}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              const buttons = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+              );
+              if (buttons.length === 0) return;
+              e.preventDefault();
+              const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+              const nextIdx =
+                idx === -1
+                  ? 0
+                  : e.key === "ArrowRight"
+                    ? (idx + 1) % buttons.length
+                    : (idx - 1 + buttons.length) % buttons.length;
+              buttons[nextIdx].focus();
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              const firstRow = document.querySelector<HTMLElement>("[data-entry-row]");
+              (firstRow ?? document.querySelector<HTMLElement>("[data-quick-input]"))?.focus();
+            }
+          }}
           className={`flex h-[44px] shrink-0 select-none items-center justify-between border-b border-border-subtle px-3 ${
             dragging ? "cursor-grabbing" : "cursor-grab"
           }`}
@@ -228,25 +250,29 @@ export function DrawerShell({ headerCenter, headerActions, children, footer }: D
           {headerCenter}
           <span className="flex items-center gap-1">
             {headerActions}
-            <button
-              type="button"
-              aria-label={pinned ? "Unpin drawer" : "Pin drawer"}
-              aria-pressed={pinned}
-              onClick={handlePinClick}
-              className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-bg-elevated focus:outline-none ${
-                pinned ? "text-accent-blue" : "text-text-muted"
-              }`}
-            >
-              <Pin size={14} strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              aria-label="Close drawer"
-              onClick={() => invokeQuietly("close_drawer")}
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary focus:outline-none"
-            >
-              <X size={14} strokeWidth={1.75} />
-            </button>
+            <Tooltip content={pinned ? "Unpin drawer" : "Pin drawer"} side="bottom">
+              <button
+                type="button"
+                aria-label={pinned ? "Unpin drawer" : "Pin drawer"}
+                aria-pressed={pinned}
+                onClick={handlePinClick}
+                className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-bg-elevated focus:ring-1 focus:ring-accent-blue focus:outline-none ${
+                  pinned ? "text-accent-blue" : "text-text-muted"
+                }`}
+              >
+                <Pin size={14} strokeWidth={1.75} />
+              </button>
+            </Tooltip>
+            <Tooltip content="Close (Esc)" side="bottom">
+              <button
+                type="button"
+                aria-label="Close drawer"
+                onClick={() => invokeQuietly("close_drawer")}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary focus:ring-1 focus:ring-accent-blue focus:outline-none"
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
+            </Tooltip>
           </span>
         </header>
         <section className="relative flex flex-1 flex-col overflow-hidden">
@@ -256,7 +282,27 @@ export function DrawerShell({ headerCenter, headerActions, children, footer }: D
             </div>
           )}
         </section>
-        <footer className="flex h-[34px] shrink-0 items-center justify-between border-t border-border-subtle bg-bg-base px-3 font-mono text-[12px] text-text-muted">
+        <footer
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              document.querySelector<HTMLElement>("[data-quick-input]")?.focus();
+            } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              const buttons = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+              );
+              if (buttons.length < 2) return;
+              e.preventDefault();
+              const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+              const nextIdx =
+                e.key === "ArrowRight"
+                  ? (idx + 1) % buttons.length
+                  : (idx - 1 + buttons.length) % buttons.length;
+              buttons[nextIdx].focus();
+            }
+          }}
+          className="flex h-[34px] shrink-0 items-center justify-between border-t border-border-subtle bg-bg-base px-3 font-mono text-[12px] text-text-muted"
+        >
           {footer ?? (
             <>
               <span>0/0 tasks · 0/0 habits</span>

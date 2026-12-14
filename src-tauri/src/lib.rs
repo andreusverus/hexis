@@ -81,6 +81,10 @@ pub fn run() {
                             .get("offsetYPercent")
                             .and_then(|v| v.as_f64())
                             .unwrap_or(50.0);
+                        let drawer_size = match val.get("drawerSize").and_then(|v| v.as_str()) {
+                            Some("large") => win32::DrawerSize::Large,
+                            _ => win32::DrawerSize::Compact,
+                        };
                         if let Some(s_val) = val.get("globalShortcut").and_then(|v| v.as_str()) {
                             let trimmed = s_val.trim();
                             if !trimmed.is_empty() {
@@ -93,6 +97,7 @@ pub fn run() {
                                 monitor_index,
                                 edge,
                                 offset_y_percent,
+                                drawer_size,
                             });
                             let _ = guard.set_global_shortcut_name(shortcut.clone());
                         };

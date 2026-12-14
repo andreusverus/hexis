@@ -316,14 +316,16 @@ pub fn snap_drawer(app: AppHandle, state: State<'_, AppState>) -> Result<(), Str
     let pos = drawer.outer_position().map_err(|e| e.to_string())?;
     let size = drawer.outer_size().map_err(|e| e.to_string())?;
     let monitors = enumerate_monitors();
-    if let Some(next) = snap_placement_for_rect(
+    if let Some(mut next) = snap_placement_for_rect(
         &monitors,
         pos.x,
         pos.y,
         size.width as i32,
         size.height as i32,
     ) {
-        lock(&state)?.set_placement(next);
+        let mut guard = lock(&state)?;
+        next.drawer_size = guard.placement.drawer_size;
+        guard.set_placement(next);
     }
     apply_placement(&app, &state)
 }
@@ -393,6 +395,7 @@ mod tests {
             monitor_index: 3,
             edge: EdgeSide::Left,
             offset_y_percent: 10.0,
+            drawer_size: crate::win32::DrawerSize::Compact,
         });
         s.reset_placement();
         assert_eq!(s.placement, PlacementConfig::default());

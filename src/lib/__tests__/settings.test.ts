@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SETTINGS,
-  FONT_SIZES,
   TRICOLOR_THEMES,
   formatShortcutFromEvent,
   matchesShortcutEvent,
@@ -10,15 +9,14 @@ import {
 } from "../settings";
 
 describe("settings helpers", () => {
-  it("exposes 4 curated tricolor themes and S/M/L font sizes", () => {
+  it("exposes 4 curated tricolor themes", () => {
     expect(TRICOLOR_THEMES).toHaveLength(4);
     expect(TRICOLOR_THEMES.map((t) => t.id)).toEqual([
       "sand-blue",
       "cream-amber",
       "fog-mint",
-      "ink-crimson",
+      "ink-pink",
     ]);
-    expect(FONT_SIZES.map((f) => f.id)).toEqual(["s", "m", "l"]);
   });
 
   it("normalizes partial or invalid settings back to defaults", () => {
@@ -28,30 +26,30 @@ describe("settings helpers", () => {
         edge: "left",
         monitorIndex: 2,
         offsetYPercent: 50,
+        drawerSize: "large",
         launchOnBoot: true,
         globalShortcut: "Ctrl+Shift+H",
         habitsShortcut: "Alt+J",
         settingsShortcut: "Alt+K",
-        fontSize: "l",
         theme: "cream-amber",
       }),
     ).toEqual({
       edge: "left",
       monitorIndex: 2,
       offsetYPercent: 50,
+      drawerSize: "large",
       launchOnBoot: true,
       globalShortcut: "Ctrl+Shift+H",
       habitsShortcut: "Alt+J",
       settingsShortcut: "Alt+K",
-      fontSize: "l",
       theme: "cream-amber",
     });
 
     expect(
       normalizeSettings({
         edge: "top" as never,
+        drawerSize: "huge" as never,
         theme: "unknown" as never,
-        fontSize: "xl" as never,
         globalShortcut: "   ",
       }),
     ).toEqual(DEFAULT_SETTINGS);

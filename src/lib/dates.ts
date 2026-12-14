@@ -33,3 +33,15 @@ export function formatHeaderDate(s: string): string {
 export function todayLocal(now: Date = new Date()): string {
   return formatLocalDate(now);
 }
+
+/** Date bounds for task migration: defaults to tomorrow, blocks past dates. */
+export function resolveMigrateBounds(activeDate: string, today: string = todayLocal()) {
+  const tomorrow = addDays(today, 1);
+  const isPastView = activeDate < today;
+  return {
+    minDate: isPastView ? today : tomorrow,
+    defaultDate: tomorrow,
+    quickLabel: isPastView ? ("Today" as const) : ("Tomorrow" as const),
+    quickDate: isPastView ? today : tomorrow,
+  };
+}

@@ -67,13 +67,12 @@ Define these exact tokens in `src/styles/tokens.css`:
    - Clean vertical list of `EntryRow` items.
    - **Nesting indentation:** `16px` per depth level with a subtle `1px solid #26292E` vertical guide line.
    - **Row anatomy:**
-     - Optional signifier badge (`*` in `#E8E2D5` or `!` in `#2E7CF6`) before the bullet.
-     - Clickable bullet symbol (`•`, `○`, `—`, `×`, `>`, `<`) in fixed-width `18px` monospace slot.
-     - Entry text (`280`-char max; click or `Enter` to edit inline with crisp `1px` `#2E7CF6` underline; entries `>70` chars clamp to 2 lines with an inline `more`/`less` toggle).
-     - Hover-only micro-actions on the right (`14px` muted icons): Migrate `>`, Schedule `<`, Delete. Hidden until row hover/focus (and hidden during inline edit) to keep the list spotless.
+     - Single clickable symbol (`•` Task, `*` Priority in `#FB923C`, `!` Inspiration in `#2E7CF6`, `○` Event, `—` Note, `×` Done, curved arrow `migrated`) in fixed-width `18px` monospace slot.
+     - Entry text (`280`-char max; click or `Enter` to edit inline with crisp `1px` `#2E7CF6` underline; entries `>70` chars clamp to 2 lines with an inline `more`/`less` toggle; migrated rows show muted text + subtle `moved` tag).
+     - Hover-only micro-actions on the right (`13px` muted icons): Move to tomorrow (curved arrow, only on open `task`/`priority`), Delete. Hidden until row hover/focus (and hidden during inline edit) to keep the list spotless.
 4. **Smart Quick-Input Bar (`44px` height, top hairline border, `#1C1E22` bg):**
-   - Left indicator showing active signifiers (`*`, `!`) and type symbol (`•`, `○`, `—`) as prefixes (`- `, `o `, `* `, `! `) are consumed from the input (`Backspace` on empty reverts).
-   - Borderless text input (`13px`, `#E8E2D5`, `280`-char max with compact `len/280` counter at `200+` chars, placeholder `Add task... (- note, o event)` in `#8E8A82`).
+   - Left indicator showing active type symbol (`•`, `*`, `!`, `○`, `—`) as a single leading prefix (`* `, `! `, `- `, `o `) is consumed from the input (`Backspace` on empty reverts to `•`).
+   - Borderless text input (`13px`, `#E8E2D5`, `280`-char max with compact `len/280` counter at `200+` chars, placeholder `Add task... (*, !, -, o)` in `#8E8A82`).
    - Focused state shows a crisp `1px` top border highlight in `#2E7CF6`.
 5. **Minimalist Footer (`28px` height, `#141517`):**
    - Left: `3/5 tasks · 2/4 habits` (`JetBrains Mono 10px`, `#8E8A82`).

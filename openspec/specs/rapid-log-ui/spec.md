@@ -86,16 +86,12 @@ Entry rows SHALL support dragging an entry onto another sibling in the same pare
 - **WHEN** the user drags an entry row and drops it above or below another sibling in the same parent group
 - **THEN** the entry moves to the dropped position and persists its new `sort_order`
 
-### Requirement: Manual migrate and schedule popovers
-Open entries SHALL expose hover/focus Migrate (`>`) and Schedule (`<`) micro-actions that open compact inline popovers inside the drawer (Migrate to Today or chosen date; Schedule to a chosen month or undated Future Log).
+### Requirement: Manual migrate popover for tasks and priorities
+Open `task` (`•`) and `priority` (`*`) entries SHALL expose a single hover/focus Move-to-day curved-arrow micro-action (`Move to tomorrow`) that opens a compact inline popover inside the drawer defaulting to tomorrow (`Today + 1`) with a date picker restricted against past dates (`min = Today + 1` on today/future views, `min = Today` on past views).
 
-#### Scenario: Manual migrate to Today or chosen date
-- **WHEN** the user triggers Migrate (`>`) on an open entry and confirms Today or a selected date
-- **THEN** the original entry is marked `>` (`migrated`) and a new open entry is created on the target date
-
-#### Scenario: Manual schedule to Future Log
-- **WHEN** the user triggers Schedule (`<`) on an open entry and confirms a target month or undated Future Log
-- **THEN** the original entry is marked `<` (`scheduled`) and a new open entry is created in the Future Log
+#### Scenario: Manual migrate to tomorrow or chosen future date
+- **WHEN** the user triggers the curved-arrow Move action on an open `task` or `priority` entry and confirms Tomorrow (or Today on a past view) or a valid future date
+- **THEN** the original entry is marked `migrated` (rendered with a muted curved-arrow icon and subtle `moved` label) and a new open entry is created on the target date
 
 ### Requirement: Delete with 5-second undo toast and Ctrl+Z
 Deleting an entry SHALL remove it immediately and show a non-intrusive bottom `UndoToast` for `5` seconds; clicking Undo or pressing `Ctrl+Z` within that window SHALL restore the deleted subtree.

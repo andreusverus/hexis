@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatHeaderDate, formatLocalDate, parseLocalDate, weekdayBit } from "../dates";
+import {
+  addDays,
+  formatHeaderDate,
+  formatLocalDate,
+  parseLocalDate,
+  resolveMigrateBounds,
+  weekdayBit,
+} from "../dates";
 
 describe("dates", () => {
   it("formats local date components, not UTC", () => {
@@ -27,5 +34,26 @@ describe("dates", () => {
   it("formats header date as uppercase DDD · MMM D", () => {
     expect(formatHeaderDate("2026-12-14")).toBe("MON · DEC 14");
     expect(formatHeaderDate("2026-01-05")).toBe("MON · JAN 5");
+  });
+
+  it("resolves migrate bounds: tomorrow default, min=tomorrow on today/future, min=today on past", () => {
+    expect(resolveMigrateBounds("2026-12-14", "2026-12-14")).toEqual({
+      minDate: "2026-12-15",
+      defaultDate: "2026-12-15",
+      quickLabel: "Tomorrow",
+      quickDate: "2026-12-15",
+    });
+    expect(resolveMigrateBounds("2026-12-16", "2026-12-14")).toEqual({
+      minDate: "2026-12-15",
+      defaultDate: "2026-12-15",
+      quickLabel: "Tomorrow",
+      quickDate: "2026-12-15",
+    });
+    expect(resolveMigrateBounds("2026-12-13", "2026-12-14")).toEqual({
+      minDate: "2026-12-14",
+      defaultDate: "2026-12-15",
+      quickLabel: "Today",
+      quickDate: "2026-12-14",
+    });
   });
 });

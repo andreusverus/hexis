@@ -7,8 +7,8 @@ interface BranchProps {
   nodes: readonly EntryNode[];
   depth: number;
   parentDone?: boolean;
-  activePopover: { id: string; mode: "migrate" | "schedule" } | null;
-  setActivePopover: (next: { id: string; mode: "migrate" | "schedule" } | null) => void;
+  activePopover: string | null;
+  setActivePopover: (next: string | null) => void;
   dragInfo: DragInfo | null;
   setDragInfo: (next: DragInfo | null) => void;
   dropTarget: DropTarget | null;
@@ -63,10 +63,7 @@ function EntryBranch({
 export function EntryTree() {
   const tree = useHexisStore((s) => s.tree);
   const ready = useHexisStore((s) => s.ready);
-  const [activePopover, setActivePopover] = useState<{
-    id: string;
-    mode: "migrate" | "schedule";
-  } | null>(null);
+  const [activePopover, setActivePopover] = useState<string | null>(null);
   const [dragInfo, setDragInfo] = useState<DragInfo | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
-import { addDays, todayLocal } from "../lib/dates";
+import { ChevronDown, ChevronRight, Redo2, Trash2 } from "lucide-react";
+import { resolveMigrateBounds } from "../lib/dates";
 import { resolveDropNeighbors, resolveSiblingMove } from "../lib/entryReorder";
 import { MAX_ENTRY_CONTENT_LENGTH } from "../lib/parser";
 import { useHexisStore } from "../stores/useHexisStore";
@@ -20,8 +20,8 @@ interface EntryRowProps {
   node: EntryNode;
   siblings: readonly EntryNode[];
   parentDone?: boolean;
-  activePopover: { id: string; mode: "migrate" | "schedule" } | null;
-  setActivePopover: (next: { id: string; mode: "migrate" | "schedule" } | null) => void;
+  activePopover: string | null;
+  setActivePopover: (next: string | null) => void;
   dragInfo: DragInfo | null;
   setDragInfo: (next: DragInfo | null) => void;
   dropTarget: DropTarget | null;
@@ -67,13 +67,12 @@ export function EntryRow({
   const outdent = useHexisStore((s) => s.outdent);
   const reorder = useHexisStore((s) => s.reorder);
   const migrate = useHexisStore((s) => s.migrate);
-  const schedule = useHexisStore((s) => s.schedule);
 
+  const migrateBounds = resolveMigrateBounds(activeDate);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(node.content);
   const [textExpanded, setTextExpanded] = useState(false);
-  const [targetDate, setTargetDate] = useState(() => addDays(activeDate, 1));
-  const [targetMonth, setTargetMonth] = useState(() => activeDate.slice(0, 7));
+  const [targetDate, setTargetDate] = useState(() => migrateBounds.defaultDate);
   const editRef = useRef<HTMLTextAreaElement>(null);
 
   const syncTextareaHeight = (el: HTMLTextAreaElement) => {
@@ -91,13 +90,16 @@ export function EntryRow({
     }
   }, [editing]);
 
-  const popoverMode = activePopover?.id === node.id ? activePopover.mode : null;
+  const isMigrateOpen = activePopover === node.id;
   const isMuted = node.status !== "open";
   const isDone = node.status === "done";
+  const isMigrated = node.status === "migrated";
   const isStruck = isDone || parentDone;
   const canToggleTask =
     (node.entry_type === "task" || node.entry_type === "priority") &&
     (node.status === "open" || node.status === "done");
+  const canMigrate =
+    node.status === "open" && (node.entry_type === "task" || node.entry_type === "priority");
   const hasChildren = node.children.length > 0;
   const isCollapsed = node.is_collapsed === 1;
 
@@ -115,7 +117,7 @@ export function EntryRow({
   };
 
   const handleRowKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (editing || popoverMode) return;
+    if (editing || isMigrateOpen) return;
     if (e.key === "Tab") {
       e.preventDefault();
       const op = e.shiftKey ? outdent(node.id) : indent(node.id);
@@ -301,7 +303,11 @@ export function EntryRow({
                   : "text-text-primary"
           }`}
         >
-          {getSymbol(node)}
+          {isMigrated ? (
+            <Redo2 size={12} strokeWidth={1.75} className="inline-block" />
+          ) : (
+            getSymbol(node)
+          )}
         </button>
 
         {editing ? (
@@ -340,6 +346,11 @@ export function EntryRow({
             >
               {node.content}
             </span>
+            {isMigrated && (
+              <span className="ml-1.5 font-mono text-[10px] text-text-muted/70 select-none">
+                moved
+              </span>
+            )}
             {node.content.length > 70 && (
               <button
                 type="button"
@@ -357,37 +368,19 @@ export function EntryRow({
 
         {!editing && (
           <span className="flex shrink-0 items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-          {node.status === "open" && (
-            <>
-              <button
-                type="button"
-                title="Migrate (>)"
-                aria-label="Migrate entry"
-                onClick={() => {
-                  setTargetDate(addDays(activeDate, 1));
-                  setActivePopover(
-                    popoverMode === "migrate" ? null : { id: node.id, mode: "migrate" },
-                  );
-                }}
-                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded font-mono text-[12px] text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
-              >
-                &gt;
-              </button>
-              <button
-                type="button"
-                title="Schedule to Future (<)"
-                aria-label="Schedule entry"
-                onClick={() => {
-                  setTargetMonth(activeDate.slice(0, 7));
-                  setActivePopover(
-                    popoverMode === "schedule" ? null : { id: node.id, mode: "schedule" },
-                  );
-                }}
-                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded font-mono text-[12px] text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
-              >
-                &lt;
-              </button>
-            </>
+          {canMigrate && (
+            <button
+              type="button"
+              title="Move to tomorrow"
+              aria-label="Move to tomorrow"
+              onClick={() => {
+                setTargetDate(migrateBounds.defaultDate);
+                setActivePopover(isMigrateOpen ? null : node.id);
+              }}
+              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
+            >
+              <Redo2 size={13} strokeWidth={1.75} />
+            </button>
           )}
           <button
             type="button"
@@ -402,7 +395,7 @@ export function EntryRow({
         )}
       </div>
 
-      {popoverMode === "migrate" && (
+      {isMigrateOpen && (
         <div
           onKeyDown={handlePopoverKeyDown}
           className="mt-1 ml-6 flex items-center gap-1.5 rounded-[6px] border border-border-subtle bg-bg-elevated p-1.5 text-[11px]"
@@ -411,64 +404,31 @@ export function EntryRow({
             type="button"
             onClick={() => {
               setActivePopover(null);
-              void migrate(node.id, todayLocal());
+              void migrate(node.id, migrateBounds.quickDate);
             }}
             className="cursor-pointer rounded bg-accent-blue px-2 py-0.5 font-mono text-text-primary focus:outline-none"
           >
-            Today
+            {migrateBounds.quickLabel}
           </button>
           <input
             type="date"
+            min={migrateBounds.minDate}
             value={targetDate}
             onChange={(e) => setTargetDate(e.target.value)}
-            aria-label="Migrate target date"
+            aria-label="Move target date"
             className="min-w-0 flex-1 rounded border border-border-subtle bg-bg-base px-1.5 py-0.5 font-mono text-[11px] text-text-primary focus:border-accent-blue focus:outline-none"
           />
           <button
             type="button"
+            disabled={!targetDate || targetDate < migrateBounds.minDate}
             onClick={() => {
-              if (!targetDate) return;
+              if (!targetDate || targetDate < migrateBounds.minDate) return;
               setActivePopover(null);
               void migrate(node.id, targetDate);
             }}
-            className="cursor-pointer rounded border border-border-subtle px-2 py-0.5 font-mono text-text-primary hover:border-accent-blue focus:outline-none"
+            className="cursor-pointer rounded border border-border-subtle px-2 py-0.5 font-mono text-text-primary hover:border-accent-blue disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none"
           >
             Move
-          </button>
-        </div>
-      )}
-
-      {popoverMode === "schedule" && (
-        <div
-          onKeyDown={handlePopoverKeyDown}
-          className="mt-1 ml-6 flex items-center gap-1.5 rounded-[6px] border border-border-subtle bg-bg-elevated p-1.5 text-[11px]"
-        >
-          <input
-            type="month"
-            value={targetMonth}
-            onChange={(e) => setTargetMonth(e.target.value)}
-            aria-label="Schedule target month"
-            className="min-w-0 flex-1 rounded border border-border-subtle bg-bg-base px-1.5 py-0.5 font-mono text-[11px] text-text-primary focus:border-accent-blue focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setActivePopover(null);
-              void schedule(node.id, targetMonth || null);
-            }}
-            className="cursor-pointer rounded bg-accent-blue px-2 py-0.5 font-mono text-text-primary focus:outline-none"
-          >
-            Month
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActivePopover(null);
-              void schedule(node.id, null);
-            }}
-            className="cursor-pointer rounded border border-border-subtle px-2 py-0.5 font-mono text-text-muted hover:text-text-primary focus:outline-none"
-          >
-            Undated
           </button>
         </div>
       )}

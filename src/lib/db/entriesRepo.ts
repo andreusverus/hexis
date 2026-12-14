@@ -1,0 +1,277 @@
+import { buildEntryTree, appendOrder, needsRebalance, orderBetween } from "../entryTree";
+import type { CollectionType, Entry, EntryNode, EntryType } from "../../types/models";
+import { rebalanceRows, type DbClient, type SqlParam } from "./client";
+
+export interface NewEntry {
+  collection?: CollectionType;
+  log_date: string | null;
+  parent_id?: string | null;
+  entry_type?: EntryType;
+  is_priority?: 0 | 1;
+  is_inspiration?: 0 | 1;
+  content: string;
+}
+
+export interface EntryPatch {
+  content?: string;
+  entry_type?: EntryType;
+  status?: "open" | "done";
+  is_priority?: 0 | 1;
+  is_inspiration?: 0 | 1;
+  is_collapsed?: 0 | 1;
+}
+
+const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+const PATCH_COLUMNS = ["content", "entry_type", "is_priority", "is_inspiration", "is_collapsed"] as const;
+
+const COLUMNS = [
+  "id", "collection", "log_date", "parent_id", "sort_order", "entry_type", "status",
+  "is_priority", "is_inspiration", "is_collapsed", "content", "origin_entry_id",
+  "migrated_to_id", "created_at", "updated_at", "completed_at",
+] as const;
+
+export function createEntriesRepo(db: DbClient) {
+  async function get(id: string, q: DbClient = db): Promise<Entry | null> {
+    const rows = await q.select<Entry>("SELECT * FROM entries WHERE id = ?", [id]);
+    return rows[0] ?? null;
+  }
+
+  async function must(id: string, q: DbClient): Promise<Entry> {
+    const e = await get(id, q);
+    if (!e) throw new Error(`Entry not found: ${id}`);
+    return e;
+  }
+
+  /** Siblings sharing a parent (or the same collection/date root group), in display order. */
+  function siblings(q: DbClient, parent_id: string | null, collection: CollectionType, log_date: string | null) {
+    const order = "ORDER BY sort_order ASC, created_at ASC, id ASC";
+    return parent_id
+      ? q.select<Entry>(`SELECT * FROM entries WHERE parent_id = ? ${order}`, [parent_id])
+      : q.select<Entry>(
+          `SELECT * FROM entries WHERE parent_id IS NULL AND collection = ? AND log_date IS ? ${order}`,
+          [collection, log_date],
+        );
+  }
+
+  /** Move `entry` under `parent_id` between two neighbours, rebalancing if the gap is too small. */
+  async function place(
+    q: DbClient,
+    entry: Entry,
+    parent_id: string | null,
+    prevId: string | null,
+    nextId: string | null,
+  ) {
+    let prev = prevId ? await must(prevId, q) : null;
+    let next = nextId ? await must(nextId, q) : null;
+
+    if (prev && next && needsRebalance(prev.sort_order, next.sort_order)) {
+      const group = await siblings(q, parent_id, entry.collection, entry.log_date);
+      await rebalanceRows(q, "entries", group);
+      prev = await must(prev.id, q);
+      next = await must(next.id, q);
+    }
+
+    await q.execute(`UPDATE entries SET parent_id = ?, sort_order = ?, updated_at = ${NOW} WHERE id = ?`, [
+      parent_id,
+      orderBetween(prev?.sort_order ?? null, next?.sort_order ?? null),
+      entry.id,
+    ]);
+  }
+
+  async function nextRootOrder(q: DbClient, collection: CollectionType, log_date: string | null) {
+    const rows = await siblings(q, null, collection, log_date);
+    return appendOrder(rows.map((r) => r.sort_order));
+  }
+
+  /** Insert a fresh open entry as a flat root item in the given collection/date. */
+  async function insertRoot(
+    q: DbClient,
+    source: Entry,
+    collection: CollectionType,
+    log_date: string | null,
+  ): Promise<Entry> {
+    const id = crypto.randomUUID();
+    await q.execute(
+      `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type, status,
+                            is_priority, is_inspiration, content, origin_entry_id)
+       VALUES (?, ?, ?, NULL, ?, ?, 'open', ?, ?, ?, ?)`,
+      [
+        id, collection, log_date, await nextRootOrder(q, collection, log_date), source.entry_type,
+        source.is_priority, source.is_inspiration, source.content, source.id,
+      ],
+    );
+    return must(id, q);
+  }
+
+  async function carryOver(
+    id: string,
+    status: "migrated" | "scheduled",
+    collection: CollectionType,
+    log_date: string | null,
+    check: (e: Entry) => string | null,
+  ): Promise<Entry> {
+    return db.transaction(async (tx) => {
+      const source = await must(id, tx);
+      const problem = check(source);
+      if (problem) throw new Error(problem);
+      const created = await insertRoot(tx, source, collection, log_date);
+      await tx.execute(
+        `UPDATE entries SET status = ?, migrated_to_id = ?, updated_at = ${NOW} WHERE id = ?`,
+        [status, created.id, id],
+      );
+      return created;
+    });
+  }
+
+  return {
+    get: (id: string) => get(id),
+
+    async create(input: NewEntry): Promise<Entry> {
+      const collection = input.collection ?? "daily";
+      const parent_id = input.parent_id ?? null;
+      const id = crypto.randomUUID();
+      const group = await siblings(db, parent_id, collection, input.log_date);
+      await db.execute(
+        `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type,
+                              is_priority, is_inspiration, content)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id, collection, input.log_date, parent_id, appendOrder(group.map((g) => g.sort_order)),
+          input.entry_type ?? "task", input.is_priority ?? 0, input.is_inspiration ?? 0, input.content,
+        ],
+      );
+      return must(id, db);
+    },
+
+    async tree(collection: CollectionType, log_date: string | null): Promise<EntryNode[]> {
+      const rows = await db.select<Entry>(
+        `SELECT * FROM entries WHERE collection = ? AND log_date IS ?
+         ORDER BY sort_order ASC, created_at ASC`,
+        [collection, log_date],
+      );
+      return buildEntryTree(rows);
+    },
+
+    async update(id: string, patch: EntryPatch): Promise<Entry> {
+      const sets: string[] = [];
+      const params: SqlParam[] = [];
+      for (const col of PATCH_COLUMNS) {
+        const v = patch[col];
+        if (v !== undefined) {
+          sets.push(`${col} = ?`);
+          params.push(v);
+        }
+      }
+      if (patch.status !== undefined) {
+        sets.push("status = ?", `completed_at = ${patch.status === "done" ? NOW : "NULL"}`);
+        params.push(patch.status);
+      }
+      if (sets.length > 0) {
+        await db.execute(`UPDATE entries SET ${sets.join(", ")}, updated_at = ${NOW} WHERE id = ?`, [...params, id]);
+      }
+      return must(id, db);
+    },
+
+    /** Delete an entry and its descendants; returns the subtree (parents first) for undo. */
+    async remove(id: string): Promise<Entry[]> {
+      return db.transaction(async (tx) => {
+        const snapshot = await tx.select<Entry>(
+          `WITH RECURSIVE subtree(id, depth) AS (
+             SELECT id, 0 FROM entries WHERE id = ?
+             UNION ALL
+             SELECT e.id, s.depth + 1 FROM entries e JOIN subtree s ON e.parent_id = s.id
+           )
+           SELECT e.* FROM entries e JOIN subtree s ON e.id = s.id ORDER BY s.depth ASC, e.sort_order ASC`,
+          [id],
+        );
+        await tx.execute("DELETE FROM entries WHERE id = ?", [id]);
+        return snapshot;
+      });
+    },
+
+    /** Re-insert a snapshot from `remove` (must list parents before children). */
+    async restore(snapshot: Entry[]): Promise<void> {
+      await db.transaction(async (tx) => {
+        const marks = COLUMNS.map(() => "?").join(", ");
+        for (const e of snapshot) {
+          const row = { ...e, origin_entry_id: null, migrated_to_id: null };
+          await tx.execute(
+            `INSERT INTO entries (${COLUMNS.join(", ")}) VALUES (${marks})`,
+            COLUMNS.map((c) => row[c] as SqlParam),
+          );
+        }
+        // Re-link lineage only where the referenced entry still exists.
+        for (const e of snapshot) {
+          if (!e.origin_entry_id && !e.migrated_to_id) continue;
+          await tx.execute(
+            `UPDATE entries SET
+               origin_entry_id = (SELECT id FROM entries WHERE id = ?),
+               migrated_to_id  = (SELECT id FROM entries WHERE id = ?)
+             WHERE id = ?`,
+            [e.origin_entry_id, e.migrated_to_id, e.id],
+          );
+        }
+      });
+    },
+
+    /** Move `id` between two siblings (same parent). Pass null for an open end. */
+    reorder(id: string, prevId: string | null, nextId: string | null): Promise<void> {
+      return db.transaction(async (tx) => {
+        const e = await must(id, tx);
+        await place(tx, e, e.parent_id, prevId, nextId);
+      });
+    },
+
+    /** Make `id` the last child of its preceding sibling. No-op for the first sibling. */
+    indent(id: string): Promise<void> {
+      return db.transaction(async (tx) => {
+        const e = await must(id, tx);
+        const group = await siblings(tx, e.parent_id, e.collection, e.log_date);
+        const i = group.findIndex((s) => s.id === id);
+        if (i <= 0) return;
+        const newParent = group[i - 1];
+        const kids = await siblings(tx, newParent.id, e.collection, e.log_date);
+        await place(tx, e, newParent.id, kids.length ? kids[kids.length - 1].id : null, null);
+      });
+    },
+
+    /** Make `id` the sibling right after its parent. No-op for root entries. */
+    outdent(id: string): Promise<void> {
+      return db.transaction(async (tx) => {
+        const e = await must(id, tx);
+        if (!e.parent_id) return;
+        const parent = await must(e.parent_id, tx);
+        const group = await siblings(tx, parent.parent_id, parent.collection, parent.log_date);
+        const after = group[group.findIndex((s) => s.id === parent.id) + 1];
+        await place(tx, e, parent.parent_id, parent.id, after?.id ?? null);
+      });
+    },
+
+    /** Manual `>`: copy an open task to `targetDate` as a flat item and mark the source migrated. */
+    migrate(id: string, targetDate: string): Promise<Entry> {
+      return carryOver(id, "migrated", "daily", targetDate, (e) =>
+        e.entry_type !== "task" || e.status !== "open" ? "Only open tasks can be migrated" : null,
+      );
+    },
+
+    /** Manual `<`: copy an open entry to the Future Log (`YYYY-MM` or null) and mark the source scheduled. */
+    schedule(id: string, targetMonth: string | null): Promise<Entry> {
+      return carryOver(id, "scheduled", "future", targetMonth, (e) =>
+        e.status !== "open" ? "Only open entries can be scheduled" : null,
+      );
+    },
+
+    /** Done/total of tasks on a daily date (drives the pill progress). */
+    async taskStats(date: string): Promise<{ done: number; total: number }> {
+      const rows = await db.select<{ done: number | null; total: number }>(
+        `SELECT SUM(status = 'done') AS done, COUNT(*) AS total FROM entries
+         WHERE collection = 'daily' AND log_date = ? AND entry_type = 'task'
+           AND status IN ('open', 'done')`,
+        [date],
+      );
+      return { done: rows[0]?.done ?? 0, total: rows[0]?.total ?? 0 };
+    },
+  };
+}
+
+export type EntriesRepo = ReturnType<typeof createEntriesRepo>;

@@ -29,11 +29,11 @@ Update checkboxes (`[x]`) as each task is completed and verified. Do not skip ah
 - [x] Build `PillApp.tsx` and `DrawerShell.tsx` with `150ms–180ms` slide transitions and Pin toggle.
 
 ## Phase 2: SQLite Database Layer & Repositories
-- [ ] Implement `src/lib/db/migrations.ts` and `client.ts` with `entries`, `habits`, and `habit_logs` DDL (`WAL` mode + `foreign_keys = ON`).
-- [ ] Implement `src/lib/db/entriesRepo.ts`: CRUD, tree builder, fractional `sort_order` reordering, multi-level nesting (`indent`/`outdent`), and atomic `migrate (>)` / `schedule (<)` transactions.
-- [ ] Implement `src/lib/db/habitsRepo.ts`: CRUD, weekday bitmask filtering (`1..127`), completion toggle, and custom-frequency streak calculation.
-- [ ] Build `src/lib/parser.ts` for smart quick-input prefix parsing (`- `, `o `, `* `, `! `).
-- [ ] Wire `useHexisStore.ts` (Zustand) with `stats:updated` cross-window sync to `pill`.
+- [x] Implement `src/lib/db/migrations.ts` and `client.ts` with `entries`, `habits`, and `habit_logs` DDL (`WAL` mode + `foreign_keys = ON`).
+- [x] Implement `src/lib/db/entriesRepo.ts`: CRUD, tree builder, fractional `sort_order` reordering, multi-level nesting (`indent`/`outdent`), and atomic `migrate (>)` / `schedule (<)` transactions.
+- [x] Implement `src/lib/db/habitsRepo.ts`: CRUD, weekday bitmask filtering (`1..127`), completion toggle, and custom-frequency streak calculation.
+- [x] Build `src/lib/parser.ts` for smart quick-input prefix parsing (`- `, `o `, `* `, `! `).
+- [x] Wire `useHexisStore.ts` (Zustand) with `stats:updated` cross-window sync to `pill`.
 
 ## Phase 3: Bullet Journal Rapid Log & Multi-Level Nesting
 - [ ] Build `DateNav.tsx` (`MON · DEC 14`, prev/next arrows, click-to-Today).

@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { addDays, formatLocalDate, parseLocalDate, weekdayBit } from "../dates";
+
+describe("dates", () => {
+  it("formats local date components, not UTC", () => {
+    // 00:30 local on Dec 14 must stay Dec 14 regardless of timezone offset.
+    expect(formatLocalDate(new Date(2026, 11, 14, 0, 30))).toBe("2026-12-14");
+    expect(formatLocalDate(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+  });
+
+  it("round-trips parse and format", () => {
+    expect(formatLocalDate(parseLocalDate("2026-02-28"))).toBe("2026-02-28");
+  });
+
+  it("adds days across month and year boundaries", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+    expect(addDays("2026-12-14", 0)).toBe("2026-12-14");
+  });
+
+  it("maps weekdays to bits (Sun=1 ... Sat=64)", () => {
+    expect(weekdayBit("2026-12-13")).toBe(1); // Sunday
+    expect(weekdayBit("2026-12-14")).toBe(2); // Monday
+    expect(weekdayBit("2026-12-19")).toBe(64); // Saturday
+  });
+});

@@ -38,7 +38,7 @@ Most note and task apps are heavy browser tabs you forget to open. Hexis lives a
 
 ### Option 1: Download Installer (Recommended)
 
-1. Go to the **[Releases](../../releases)** page and download the latest Windows installer:
+1. Go to the **[Releases](https://github.com/andreusverus/hexis/releases)** page and download the latest Windows installer:
    - **`Hexis_0.1.0_x64-setup.exe`** — Per-user NSIS installer *(recommended, no admin rights required)*
    - **`Hexis_0.1.0_x64_en-US.msi`** — Standard Windows Installer package
 2. Run the installer.
@@ -56,7 +56,7 @@ Most note and task apps are heavy browser tabs you forget to open. Hexis lives a
 
 #### Build & Package
 ```powershell
-git clone https://github.com/<your-username>/hexis.git
+git clone https://github.com/andreusverus/hexis.git
 cd hexis
 pnpm install
 pnpm tauri build

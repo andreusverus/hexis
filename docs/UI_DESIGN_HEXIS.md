@@ -74,7 +74,7 @@ Define these exact tokens in `src/styles/tokens.css`:
    - **Manage mode (`Manage` toggle):** Single-field add form (`New habit (Daily)…` + optional collapsible `Custom` weekday chips) + flat list of all active habits with multi-select checkboxes (bulk `Days` schedule apply + bulk `Delete` with 5s Undo toast) and in-place inline `Edit` (rename, reorder `↑`/`↓`, collapsible `Change` weekday chips, `Delete` with Undo).
 5. **Minimalist Footer (`34px` height, `#141517`):**
    - Left: `3/5 tasks` (`JetBrains Mono 12px`, `#8E8A82`) + bordered elevated pill button `2/4 habits ›` (`height: 24px`, `#1C1E22` bg, `1px solid #26292E`, `#E8E2D5` text; Electric Blue highlight when open or all habits done) to open the nested Habits drawer.
-   - Right: `Alt+Q` hint + tiny gear icon for inline Settings panel.
+   - Right: Active global shortcut hint (default `Alt+Q`).
 
 ---
 
@@ -84,6 +84,7 @@ Define these exact tokens in `src/styles/tokens.css`:
 | :--- | :--- | :--- |
 | `Alt + Q` | Global (Windows) | Toggle Hexis drawer open/closed; auto-focus Quick-Input on open. |
 | `Alt + H` | Drawer open (Daily) | Toggle nested Habits check-in drawer open/closed. |
+| `Alt + S` | Drawer open | Toggle Settings slide-over drawer open/closed. |
 | `Esc` | Drawer open | Cancel inline edit → or close inline panel → or collapse drawer (if unpinned). |
 | `/` | Drawer open (not typing) | Focus Quick-Input Bar. |
 | `Enter` | Quick-Input | Add bullet entry immediately. |

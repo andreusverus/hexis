@@ -55,7 +55,7 @@ Update checkboxes (`[x]`) as each task is completed and verified. Do not skip ah
 - [x] Build slide-over `SettingsDrawer.tsx` triggered from a header gear icon (edge side Left/Right, monitor selector, launch-on-boot toggle, Global & Habits hotkey recorders, 3-color theme swatches) and sync live tokens/shortcuts across `App.tsx` and `PillApp.tsx`.
 
 ## Phase 6: Polish, Keyboard QA & Windows Packaging
-- [ ] Audit against `docs/UI_DESIGN_HEXIS.md` anti-slop rules (colors, spacing, zero clutter).
-- [ ] Verify full keyboard flow: `Alt + Q` → type → `Enter` → `Tab` nest → `Esc` collapse.
-- [ ] Test multi-monitor & taskbar work-area positioning on Windows 10/11.
-- [ ] Build release bundle (`pnpm tauri build`) and verify idle RAM footprint and cold-start speed.
+- [x] Audit against `docs/UI_DESIGN_HEXIS.md` anti-slop rules (colors, spacing, zero clutter).
+- [x] Verify full keyboard flow: `Alt + Q` → type → `Enter` → `Tab` nest → `Esc` collapse.
+- [x] Test multi-monitor & taskbar work-area positioning on Windows 10/11.
+- [x] Build release bundle (`pnpm tauri build`) and verify idle RAM footprint and cold-start speed.

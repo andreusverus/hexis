@@ -1,7 +1,7 @@
 # rapid-log-ui Specification
 
 ## Purpose
-Defines the interactive Daily Bullet Journal Rapid Log user interface inside the Hexis drawer, including date navigation, smart quick-input capture, recursive multi-level entry rendering, inline editing, keyboard and drag reordering, manual migrate/schedule popovers, delete undo toast, and footer task summary.
+Defines the interactive Daily Bullet Journal Rapid Log user interface inside the Hexis drawer, including date navigation, smart quick-input capture, recursive multi-level entry rendering, inline editing, keyboard and drag reordering, manual migrate popover, delete undo toast, and footer task summary.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ The drawer SHALL render a bottom quick-input bar (`44px` height) that auto-focus
 - **THEN** no entry is created
 
 ### Requirement: Recursive multi-level entry tree and Ryder Carroll symbols
-The rapid log SHALL render entries recursively with `16px` indentation per nesting depth, `1px` vertical guide lines for nested levels, collapsible parent toggles when children exist, and exact symbols (`□` open task, `☑` done task, `>` migrated, `<` scheduled, calendar icon event, `—` note, `*` priority, `!` inspiration).
+The rapid log SHALL render entries recursively with `16px` indentation per nesting depth, `1px` vertical guide lines for nested levels, collapsible parent toggles when children exist, and exact symbols (`□` open task, `☑` done task, `>` migrated, calendar icon event, `—` note, `*` priority, `!` inspiration).
 
 #### Scenario: Toggle task completion from symbol click
 - **WHEN** the user clicks the `□` symbol of an open task (or `☑` of a done task)

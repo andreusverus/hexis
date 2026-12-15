@@ -116,6 +116,10 @@ pub fn run() {
             if let Some(drawer) = app.get_webview_window("drawer") {
                 let _ = drawer.set_ignore_cursor_events(true);
                 let _ = drawer.show();
+                #[cfg(target_os = "windows")]
+                if let Ok(hwnd) = drawer.hwnd() {
+                    win32::apply_tool_window_style(hwnd.0 as isize, false);
+                }
                 let blur_handle = handle.clone();
                 drawer.on_window_event(move |event| {
                     if let WindowEvent::Focused(false) = event {

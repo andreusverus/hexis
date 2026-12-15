@@ -20,8 +20,10 @@ export function PillApp() {
   const isRight = edge === "right";
 
   useEffect(() => {
-    void loadSettings();
     let cancelled = false;
+    void loadSettings().then((s) => {
+      if (!cancelled) setEdge(s.edge);
+    });
     const unlisteners: Array<() => void> = [];
     const track = (promise: Promise<() => void>) => {
       promise

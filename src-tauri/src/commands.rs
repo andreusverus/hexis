@@ -162,6 +162,10 @@ pub fn open_drawer_inner(app: &AppHandle, state: &AppState) -> Result<(), String
     }
     if let Some(drawer) = app.get_webview_window("drawer") {
         let _ = drawer.set_ignore_cursor_events(false);
+        #[cfg(target_os = "windows")]
+        if let Ok(hwnd) = drawer.hwnd() {
+            crate::win32::apply_tool_window_style(hwnd.0 as isize, false);
+        }
         drawer.show().map_err(|e| e.to_string())?;
         let _ = drawer.set_focus();
         let _ = drawer.emit("drawer:open", payload);
@@ -189,6 +193,10 @@ pub fn hide_drawer_inner(app: &AppHandle, state: &AppState) -> Result<(), String
     };
     if let Some(drawer) = app.get_webview_window("drawer") {
         let _ = drawer.set_ignore_cursor_events(true);
+        #[cfg(target_os = "windows")]
+        if let Ok(hwnd) = drawer.hwnd() {
+            crate::win32::apply_tool_window_style(hwnd.0 as isize, false);
+        }
         let drawer_hwnd = drawer.hwnd().ok().map(|h| h.0 as isize);
         if let Some(prev) = prev_hwnd {
             if crate::win32::current_foreground_hwnd() == drawer_hwnd {

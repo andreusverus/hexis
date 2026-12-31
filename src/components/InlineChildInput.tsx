@@ -11,12 +11,20 @@ import { useHexisStore } from "../stores/useHexisStore";
 import type { EntryType } from "../types/models";
 
 interface InlineChildInputProps {
-  parentId: string;
+  parentId: string | null;
+  placeholder?: string;
+  keepOpen?: boolean;
   onClose: () => void;
   onCreated: (childId: string | null) => void;
 }
 
-export function InlineChildInput({ parentId, onClose, onCreated }: InlineChildInputProps) {
+export function InlineChildInput({
+  parentId,
+  placeholder = "Add nested item... (Esc to close)",
+  keepOpen = false,
+  onClose,
+  onCreated,
+}: InlineChildInputProps) {
   const [value, setValue] = useState("");
   const [entryType, setEntryType] = useState<EntryType>("task");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -48,9 +56,18 @@ export function InlineChildInput({ parentId, onClose, onCreated }: InlineChildIn
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = value.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      if (keepOpen) onClose();
+      return;
+    }
     const raw = formatPrefixedInput(entryType, trimmed);
     const created = await addEntry(raw, parentId);
+    if (keepOpen) {
+      setValue("");
+      setEntryType("task");
+      inputRef.current?.focus({ preventScroll: true });
+      return;
+    }
     onCreated(created?.id ?? null);
   };
 
@@ -79,8 +96,8 @@ export function InlineChildInput({ parentId, onClose, onCreated }: InlineChildIn
         onBlur={() => {
           if (!value.trim()) onClose();
         }}
-        placeholder="Add nested item... (Esc to close)"
-        aria-label="Add nested entry"
+        placeholder={placeholder}
+        aria-label={parentId ? "Add nested entry" : "Add entry"}
         className="min-w-0 flex-1 border-b border-accent-blue bg-transparent px-0 text-[15px] leading-[1.45] text-text-primary placeholder:text-text-muted focus:outline-none"
       />
     </form>

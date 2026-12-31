@@ -44,9 +44,9 @@ Hexis supports the complete classic Bullet Journal symbol vocabulary:
 | Symbol | Name | Category | Meaning / Behavior |
 | :---: | :--- | :--- | :--- |
 | `□` | **Task** | Entry Type | Actionable item (default entry type). |
+| `▶` | **Doing** | Task State | Active in-progress task (Electric Blue accent; toggled with `W` or row action; multiple allowed). |
 | `☑` | **Task Done** | Task State | Completed task (muted styling + subtle strikethrough). |
-| `>` | **Migrated** | Task State | Manually moved forward to another day (e.g., Today or Tomorrow). |
-| `<` | **Scheduled** | Task State | Manually moved to the **Future Log** (with optional target month/date). |
+| `>` | **Migrated** | Task State | Manually scheduled forward to a future date (`Tomorrow` or later). |
 | `📅` (Calendar icon) | **Event** | Entry Type | Date/time-related experience, meeting, or milestone. |
 | `—` | **Note** | Entry Type | Fact, idea, thought, or observation. |
 | `*` | **Priority** | Signifier | Modifier prefix marking high importance (can combine with any type). |
@@ -61,13 +61,13 @@ Hexis supports the complete classic Bullet Journal symbol vocabulary:
   - Arbitrary nesting depth (not limited to 1 level). Any entry type can be nested under another (e.g., `—` Notes or sub-tasks under a `□` Task or Event).
   - `Tab` indents under the previous sibling; `Shift + Tab` outdents (preserving row focus).
   - Collapsible parent toggle when an item has children (`ArrowLeft`/`ArrowRight`, `C`, or chevron click); long entry copy (`>70` chars) collapses to 2 lines with an inline `more`/`less` toggle.
-- **Manual Task Migration (`>`):**
-  - Strictly manual (Option A). No automatic carry-over of unfinished tasks.
-  - When reviewing a past day (e.g., yesterday), clicking **Migrate (`>`)** marks the original task `>` and creates a linked open `□` Task on Today (or a chosen target date).
-  - Clicking **Schedule (`<`)** marks the original task `<` and moves a linked copy to the **Future Log**.
+- **Automatic Task Rollover & Future Scheduling (`>`):**
+  - Unresolved `task` and `priority` items (`open` or `doing`) from earlier dates automatically appear on **Today** via virtual rollover (single SQLite row, no duplication) together with their nested subtrees; non-task items (`—`, Event, `!`) remain on their original date.
+  - Completing a rolled-over task on Today stamps its `log_date = today` so it stays in Today's history.
+  - Clicking **Move (`>`)** schedules an unresolved task forward to Tomorrow or a chosen future date (marking the source `migrated` with Undo support).
 - **Inline Editing, Keyboard Navigation, Reordering & Delete/Undo:**
-  - `ArrowUp` / `ArrowDown` navigates between entries and the Quick-Input Bar; `Space` toggles task completion; `Shift + ←` / `Shift + →` cycles entry type (`□` ↔ `*` ↔ `!` ↔ Event ↔ `—`); `*` / `!` toggles Priority / Inspiration; `Enter` or click text edits inline (`Enter` saves, `Esc` cancels, preserving row focus).
-  - Drag-and-drop (or `Alt + Up/Down`) to reorder entries within siblings.
+  - `ArrowUp` / `ArrowDown` navigates between entries and the Quick-Input Bar; `Space` toggles task completion; `W` toggles `doing` state; `Shift + ←` / `Shift + →` cycles entry type (`□` ↔ `*` ↔ `!` ↔ Event ↔ `—`); `*` / `!` toggles Priority / Inspiration; `Enter` or click text edits inline (`Enter` saves, `Esc` cancels, preserving row focus). Closing the drawer discards unfinished inline edits and nested child drafts.
+  - Pointer-event mouse drag-and-drop (sibling reorder before/after or drop middle to nest/reparent) and `Alt + Up/Down` keyboard sibling reordering.
   - `Delete` / `Backspace` or trash button removes the entry with a brief, non-intrusive bottom **Undo** toast (`5s` window, `Ctrl + Z`).
 
 ### 3.2 Daily Log & Settings (MVP)

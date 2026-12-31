@@ -92,12 +92,31 @@ describe("toggleDone and stats", () => {
     expect(last()).toEqual({ done: 0, total: 2 });
   });
 
-  it("keeps reporting today's stats while viewing another date", async () => {
+  it("keeps reporting today's stats (including rolled-over tasks) while viewing another date", async () => {
     await s().addEntry("today task");
     await s().shiftDate(-1);
+    await s().addEntry("- yesterday note");
     await s().addEntry("yesterday task");
-    expect(s().tree.map((n) => n.content)).toEqual(["yesterday task"]);
-    expect(last()).toEqual({ done: 0, total: 1 });
+    // Unresolved task from yesterday rolls over to Today, so yesterday shows only the note and Today total is 2.
+    expect(s().tree.map((n) => n.content)).toEqual(["yesterday note"]);
+    expect(last()).toEqual({ done: 0, total: 2 });
+  });
+
+  it("toggles doing status on tasks and moves entries across parents", async () => {
+    await s().addEntry("a");
+    await s().addEntry("b");
+    const [a, b] = s().tree;
+    await s().toggleDoing(a.id);
+    expect(s().tree[0].status).toBe("doing");
+    expect(last()).toEqual({ done: 0, total: 2 });
+
+    await s().toggleDone(a.id);
+    expect(s().tree[0].status).toBe("done");
+    expect(last()).toEqual({ done: 1, total: 2 });
+
+    await s().moveEntry(b.id, a.id, null, null);
+    expect(s().tree).toHaveLength(1);
+    expect(s().tree[0].children.map((c) => c.id)).toEqual([b.id]);
   });
 });
 
@@ -260,23 +279,20 @@ describe("habits", () => {
     expect(s().allHabits.map((h) => h.frequency_mask)).toEqual([65, 65]);
   });
 
-  it("tracks yesterdayOpenCount only when viewing today", async () => {
-    expect(s().yesterdayOpenCount).toBe(0);
+  it("rolls unresolved tasks from yesterday onto today and stamps today on completion", async () => {
     await s().shiftDate(-1);
     const openTask = await s().addEntry("yesterday open");
     const doneTask = await s().addEntry("yesterday done");
     await s().toggleDone(doneTask!.id);
     await s().addEntry("- yesterday note");
-    expect(s().yesterdayOpenCount).toBe(0); // not on today
+    expect(s().tree.map((n) => n.content)).toEqual(["yesterday done", "yesterday note"]);
 
     await s().setView("daily", TODAY);
-    expect(s().yesterdayOpenCount).toBe(1);
+    expect(s().tree.map((n) => n.content)).toEqual(["yesterday open"]);
+    expect(last()).toEqual({ done: 0, total: 1 });
 
-    await s().shiftDate(1);
-    expect(s().yesterdayOpenCount).toBe(0);
-
-    await s().setView("daily", TODAY);
-    await s().migrate(openTask!.id, TODAY);
-    expect(s().yesterdayOpenCount).toBe(0);
+    await s().toggleDone(openTask!.id);
+    expect(s().tree[0]).toMatchObject({ id: openTask!.id, status: "done", log_date: TODAY });
+    expect(last()).toEqual({ done: 1, total: 1 });
   });
 });

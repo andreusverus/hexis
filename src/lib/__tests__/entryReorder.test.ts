@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { EntryNode } from "../../types/models";
-import { countTreeTasks, resolveDropNeighbors, resolveSiblingMove } from "../entryReorder";
+import {
+  countTreeTasks,
+  isDescendant,
+  resolveDropAction,
+  resolveDropNeighbors,
+  resolvePointerDropZone,
+  resolveSiblingMove,
+} from "../entryReorder";
 
 const siblings = [{ id: "a" }, { id: "b" }, { id: "c" }];
 
@@ -88,8 +95,66 @@ describe("countTreeTasks", () => {
       makeNode({ id: "i1", entry_type: "inspiration", status: "open" }),
       makeNode({ id: "p1", entry_type: "priority", status: "open" }),
       makeNode({ id: "p2", entry_type: "priority", status: "done" }),
+      makeNode({ id: "d1", status: "doing" }),
       makeNode({ id: "t4", status: "done" }),
     ];
-    expect(countTreeTasks(tree)).toEqual({ done: 3, total: 5 });
+    expect(countTreeTasks(tree)).toEqual({ done: 3, total: 6 });
+  });
+});
+
+describe("isDescendant and resolveDropAction", () => {
+  const tree: EntryNode[] = [
+    makeNode({
+      id: "a",
+      children: [
+        makeNode({
+          id: "a1",
+          parent_id: "a",
+          children: [makeNode({ id: "a1x", parent_id: "a1" })],
+        }),
+        makeNode({ id: "a2", parent_id: "a" }),
+      ],
+    }),
+    makeNode({ id: "b" }),
+    makeNode({ id: "c" }),
+  ];
+
+  it("detects direct and deep descendants", () => {
+    expect(isDescendant(tree, "a", "a1")).toBe(true);
+    expect(isDescendant(tree, "a", "a1x")).toBe(true);
+    expect(isDescendant(tree, "a", "b")).toBe(false);
+    expect(isDescendant(tree, "a", "a")).toBe(false);
+  });
+
+  it("resolves cross-parent before/after and inside drops while blocking cycles", () => {
+    // Reparent b inside a (appends after a2).
+    expect(resolveDropAction(tree, "b", "a", "inside")).toEqual({
+      parentId: "a",
+      prevId: "a2",
+      nextId: null,
+    });
+    // Move a1 out to root after b.
+    expect(resolveDropAction(tree, "a1", "b", "after")).toEqual({
+      parentId: null,
+      prevId: "b",
+      nextId: "c",
+    });
+    // Block dropping ancestor into or around its own descendant.
+    expect(resolveDropAction(tree, "a", "a1x", "inside")).toBeNull();
+    expect(resolveDropAction(tree, "a", "a1", "before")).toBeNull();
+    // No-op when already in exact slot.
+    expect(resolveDropAction(tree, "a2", "a", "inside")).toBeNull();
+    expect(resolveDropAction(tree, "b", "c", "before")).toBeNull();
+  });
+
+  it("defaults vertical drags to before/after and nests only when dragged right >= 24px", () => {
+    // Straight vertical drag: top half = before, bottom half = after (never accidental inside).
+    expect(resolvePointerDropZone(105, 100, 30, 0)).toBe("before");
+    expect(resolvePointerDropZone(114, 100, 30, 10)).toBe("before");
+    expect(resolvePointerDropZone(116, 100, 30, -10)).toBe("after");
+    expect(resolvePointerDropZone(128, 100, 30, 23)).toBe("after");
+    // Explicit rightward drag >= 24px triggers inside (nest as child).
+    expect(resolvePointerDropZone(115, 100, 30, 24)).toBe("inside");
+    expect(resolvePointerDropZone(102, 100, 30, 40)).toBe("inside");
   });
 });

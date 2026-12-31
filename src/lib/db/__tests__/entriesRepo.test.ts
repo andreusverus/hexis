@@ -296,3 +296,66 @@ describe("taskStats", () => {
     expect(await repo.taskStats("2030-01-01")).toEqual({ done: 0, total: 0 });
   });
 });
+
+describe("doing status, virtual rollover, and move", () => {
+  it("transitions tasks between open, doing, and done with multiple doing tasks allowed", async () => {
+    const a = await add("a");
+    const b = await add("b");
+    const aDoing = await repo.update(a.id, { status: "doing" });
+    const bDoing = await repo.update(b.id, { status: "doing" });
+    expect(aDoing).toMatchObject({ status: "doing", completed_at: null });
+    expect(bDoing).toMatchObject({ status: "doing", completed_at: null });
+
+    const aDone = await repo.update(a.id, { status: "done" });
+    expect(aDone.status).toBe("done");
+    expect(aDone.completed_at).not.toBeNull();
+  });
+
+  it("rolls unresolved tasks and their descendants onto Today and excludes them from past dates", async () => {
+    const Y = "2026-12-13";
+    const T = "2026-12-14";
+    const openParent = await add("carry me", null, Y);
+    await repo.create({ log_date: Y, parent_id: openParent.id, content: "child note", entry_type: "note" });
+    const doingTask = await add("in progress", null, Y);
+    await repo.update(doingTask.id, { status: "doing" });
+    const doneTask = await add("finished yesterday", null, Y);
+    await repo.update(doneTask.id, { status: "done" });
+    await repo.create({ log_date: Y, content: "yesterday note", entry_type: "note" });
+    await add("today task", null, T);
+
+    const todayTree = await repo.tree("daily", T, T);
+    expect(todayTree.map((n) => n.content)).toEqual(["carry me", "in progress", "today task"]);
+    expect(todayTree[0].children.map((c) => c.content)).toEqual(["child note"]);
+
+    const yesterdayTree = await repo.tree("daily", Y, T);
+    expect(yesterdayTree.map((n) => n.content)).toEqual(["finished yesterday", "yesterday note"]);
+
+    // Stats on Today include rolled-over open + doing tasks.
+    expect(await repo.taskStats(T, true)).toEqual({ done: 0, total: 3 });
+
+    // Completing a rolled-over task on Today stamps log_date = Today on the subtree.
+    await repo.update(openParent.id, { status: "done", stampDate: T });
+    expect((await repo.get(openParent.id))!.log_date).toBe(T);
+    expect(await repo.taskStats(T, true)).toEqual({ done: 1, total: 3 });
+    const tomorrowTree = await repo.tree("daily", "2026-12-15", "2026-12-15");
+    expect(tomorrowTree.map((n) => n.content)).toEqual(["in progress", "today task"]);
+  });
+
+  it("moves entries across parents with cycle protection", async () => {
+    const a = await add("a");
+    const b = await add("b");
+    const c = await add("c");
+
+    await repo.move(c.id, a.id, null, null);
+    expect((await repo.get(c.id))!.parent_id).toBe(a.id);
+
+    // Reject moving parent under itself or its descendant.
+    await expect(repo.move(a.id, a.id, null, null)).rejects.toThrow();
+    await expect(repo.move(a.id, c.id, null, null)).rejects.toThrow();
+
+    // Move c back to root between a and b.
+    await repo.move(c.id, null, a.id, b.id);
+    expect((await repo.get(c.id))!.parent_id).toBeNull();
+    expect(await order()).toEqual(["a", "c", "b"]);
+  });
+});

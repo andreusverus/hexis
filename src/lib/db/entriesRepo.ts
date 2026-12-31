@@ -13,8 +13,10 @@ export interface NewEntry {
 export interface EntryPatch {
   content?: string;
   entry_type?: EntryType;
-  status?: "open" | "done";
+  status?: "open" | "doing" | "done";
   is_collapsed?: 0 | 1;
+  /** When completing a rolled-over entry on Today, stamp log_date = stampDate across its subtree. */
+  stampDate?: string;
 }
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -39,14 +41,33 @@ export function createEntriesRepo(db: DbClient) {
   }
 
   /** Siblings sharing a parent (or the same collection/date root group), in display order. */
-  function siblings(q: DbClient, parent_id: string | null, collection: CollectionType, log_date: string | null) {
-    const order = "ORDER BY (entry_type = 'priority' AND status = 'open') DESC, sort_order ASC, created_at ASC, id ASC";
-    return parent_id
-      ? q.select<Entry>(`SELECT * FROM entries WHERE parent_id = ? ${order}`, [parent_id])
-      : q.select<Entry>(
-          `SELECT * FROM entries WHERE parent_id IS NULL AND collection = ? AND log_date IS ? ${order}`,
-          [collection, log_date],
-        );
+  function siblings(
+    q: DbClient,
+    parent_id: string | null,
+    collection: CollectionType,
+    log_date: string | null,
+    includeRollover = false,
+  ) {
+    const order = "ORDER BY (entry_type = 'priority' AND status IN ('open', 'doing')) DESC, sort_order ASC, created_at ASC, id ASC";
+    if (parent_id) {
+      return q.select<Entry>(`SELECT * FROM entries WHERE parent_id = ? ${order}`, [parent_id]);
+    }
+    if (includeRollover && collection === "daily" && log_date) {
+      return q.select<Entry>(
+        `SELECT * FROM entries
+         WHERE parent_id IS NULL AND collection = 'daily'
+           AND (
+             log_date = ?
+             OR (log_date < ? AND entry_type IN ('task', 'priority') AND status IN ('open', 'doing'))
+           )
+         ${order}`,
+        [log_date, log_date],
+      );
+    }
+    return q.select<Entry>(
+      `SELECT * FROM entries WHERE parent_id IS NULL AND collection = ? AND log_date IS ? ${order}`,
+      [collection, log_date],
+    );
   }
 
   /** Move `entry` under `parent_id` between two neighbours, rebalancing if the gap is too small. */
@@ -127,7 +148,7 @@ export function createEntriesRepo(db: DbClient) {
         );
         if (isRoot) rootCreated = await must(newId, tx);
 
-        if (item.status === "open") {
+        if (item.status === "open" || item.status === "doing") {
           await tx.execute(
             `UPDATE entries SET status = 'migrated', migrated_to_id = ?, updated_at = ${NOW} WHERE id = ?`,
             [newId, item.id],
@@ -145,7 +166,7 @@ export function createEntriesRepo(db: DbClient) {
       const collection = input.collection ?? "daily";
       const parent_id = input.parent_id ?? null;
       const id = crypto.randomUUID();
-      const group = await siblings(db, parent_id, collection, input.log_date);
+      const group = await siblings(db, parent_id, collection, input.log_date, parent_id === null);
       await db.execute(
         `INSERT INTO entries (id, collection, log_date, parent_id, sort_order, entry_type, content)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -157,12 +178,47 @@ export function createEntriesRepo(db: DbClient) {
       return must(id, db);
     },
 
-    async tree(collection: CollectionType, log_date: string | null): Promise<EntryNode[]> {
-      const rows = await db.select<Entry>(
-        `SELECT * FROM entries WHERE collection = ? AND log_date IS ?
-         ORDER BY sort_order ASC, created_at ASC`,
-        [collection, log_date],
-      );
+    async tree(collection: CollectionType, log_date: string | null, today?: string): Promise<EntryNode[]> {
+      let rows: Entry[];
+      if (collection === "daily" && log_date && today && log_date === today) {
+        rows = await db.select<Entry>(
+          `WITH RECURSIVE rolled(id) AS (
+             SELECT id FROM entries
+             WHERE collection = 'daily' AND log_date < ?
+               AND entry_type IN ('task', 'priority')
+               AND status IN ('open', 'doing')
+             UNION
+             SELECT e.id FROM entries e JOIN rolled r ON e.parent_id = r.id
+           )
+           SELECT DISTINCT e.* FROM entries e
+           WHERE (e.collection = 'daily' AND e.log_date = ?)
+              OR e.id IN (SELECT id FROM rolled)
+           ORDER BY e.sort_order ASC, e.created_at ASC`,
+          [today, today],
+        );
+      } else if (collection === "daily" && log_date && today && log_date < today) {
+        rows = await db.select<Entry>(
+          `WITH RECURSIVE rolled(id) AS (
+             SELECT id FROM entries
+             WHERE collection = 'daily' AND log_date = ?
+               AND entry_type IN ('task', 'priority')
+               AND status IN ('open', 'doing')
+             UNION
+             SELECT e.id FROM entries e JOIN rolled r ON e.parent_id = r.id
+           )
+           SELECT e.* FROM entries e
+           WHERE e.collection = 'daily' AND e.log_date = ?
+             AND e.id NOT IN (SELECT id FROM rolled)
+           ORDER BY e.sort_order ASC, e.created_at ASC`,
+          [log_date, log_date],
+        );
+      } else {
+        rows = await db.select<Entry>(
+          `SELECT * FROM entries WHERE collection = ? AND log_date IS ?
+           ORDER BY sort_order ASC, created_at ASC`,
+          [collection, log_date],
+        );
+      }
       return buildEntryTree(rows);
     },
 
@@ -180,9 +236,27 @@ export function createEntriesRepo(db: DbClient) {
         sets.push("status = ?", `completed_at = ${patch.status === "done" ? NOW : "NULL"}`);
         params.push(patch.status);
       }
-      if (sets.length > 0) {
-        await db.execute(`UPDATE entries SET ${sets.join(", ")}, updated_at = ${NOW} WHERE id = ?`, [...params, id]);
+      if (sets.length === 0) return must(id, db);
+
+      if (patch.status === "done" && patch.stampDate) {
+        const stampDate = patch.stampDate;
+        return db.transaction(async (tx) => {
+          const current = await must(id, tx);
+          if (current.log_date && current.log_date < stampDate) {
+            const subtree = await collectSubtree(tx, id);
+            for (const item of subtree) {
+              await tx.execute(`UPDATE entries SET log_date = ?, updated_at = ${NOW} WHERE id = ?`, [
+                stampDate,
+                item.id,
+              ]);
+            }
+          }
+          await tx.execute(`UPDATE entries SET ${sets.join(", ")}, updated_at = ${NOW} WHERE id = ?`, [...params, id]);
+          return must(id, tx);
+        });
       }
+
+      await db.execute(`UPDATE entries SET ${sets.join(", ")}, updated_at = ${NOW} WHERE id = ?`, [...params, id]);
       return must(id, db);
     },
 
@@ -228,6 +302,21 @@ export function createEntriesRepo(db: DbClient) {
       });
     },
 
+    /** Move `id` under `parentId` (null for root) between optional sibling neighbors, rejecting cycles. */
+    move(id: string, parentId: string | null, prevId: string | null, nextId: string | null): Promise<void> {
+      return db.transaction(async (tx) => {
+        const e = await must(id, tx);
+        if (parentId !== null) {
+          if (parentId === id) throw new Error("Cannot move an entry into itself");
+          const subtree = await collectSubtree(tx, id);
+          if (subtree.some((n) => n.id === parentId)) {
+            throw new Error("Cannot move an entry into its own descendant");
+          }
+        }
+        await place(tx, e, parentId, prevId, nextId);
+      });
+    },
+
     /** Make `id` the last child of its preceding sibling. No-op for the first sibling. */
     indent(id: string): Promise<void> {
       return db.transaction(async (tx) => {
@@ -253,11 +342,11 @@ export function createEntriesRepo(db: DbClient) {
       });
     },
 
-    /** Manual `>`: copy an open task/priority (and its subtree) to `targetDate` and mark open sources migrated. */
+    /** Manual `>`: copy an unresolved task/priority (and its subtree) to `targetDate` and mark unresolved sources migrated. */
     migrate(id: string, targetDate: string): Promise<Entry> {
       return carryOver(id, targetDate, (e) =>
-        (e.entry_type !== "task" && e.entry_type !== "priority") || e.status !== "open"
-          ? "Only open tasks can be migrated"
+        (e.entry_type !== "task" && e.entry_type !== "priority") || (e.status !== "open" && e.status !== "doing")
+          ? "Only unresolved tasks can be migrated"
           : null,
       );
     },
@@ -283,11 +372,23 @@ export function createEntriesRepo(db: DbClient) {
     },
 
     /** Done/total of tasks (and priorities) on a daily date (drives the pill progress). */
-    async taskStats(date: string): Promise<{ done: number; total: number }> {
+    async taskStats(date: string, includeRollover = false): Promise<{ done: number; total: number }> {
+      if (includeRollover) {
+        const rows = await db.select<{ done: number | null; total: number | null }>(
+          `SELECT
+             SUM(CASE WHEN log_date = ? AND status = 'done' THEN 1 ELSE 0 END) AS done,
+             SUM(CASE WHEN (log_date = ? AND status = 'done')
+                        OR (log_date <= ? AND status IN ('open', 'doing')) THEN 1 ELSE 0 END) AS total
+           FROM entries
+           WHERE collection = 'daily' AND entry_type IN ('task', 'priority')`,
+          [date, date, date],
+        );
+        return { done: rows[0]?.done ?? 0, total: rows[0]?.total ?? 0 };
+      }
       const rows = await db.select<{ done: number | null; total: number }>(
         `SELECT SUM(status = 'done') AS done, COUNT(*) AS total FROM entries
          WHERE collection = 'daily' AND log_date = ? AND entry_type IN ('task', 'priority')
-           AND status IN ('open', 'done')`,
+           AND status IN ('open', 'doing', 'done')`,
         [date],
       );
       return { done: rows[0]?.done ?? 0, total: rows[0]?.total ?? 0 };

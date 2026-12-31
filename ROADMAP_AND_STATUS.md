@@ -59,3 +59,10 @@ Update checkboxes (`[x]`) as each task is completed and verified. Do not skip ah
 - [x] Verify full keyboard flow: `Alt + Q` → type → `Enter` → `Tab` nest → `Esc` collapse.
 - [x] Test multi-monitor & taskbar work-area positioning on Windows 10/11.
 - [x] Build release bundle (`pnpm tauri build`) and verify idle RAM footprint and cold-start speed.
+
+## Phase 7: Daily Workflow Polish (v1.1)
+- [x] Fix cold-boot Win32 drawer OS border via `SWP_FRAMECHANGED` and pre-show tool-window/DWM styling.
+- [x] Fix stuck inline nested-child creation on drawer close/open by resetting transient inline states.
+- [x] Add `doing` task status (SQLite migration `v3`, `W` shortcut + row micro-action, Electric Blue active accent).
+- [x] Implement virtual rollover for unresolved `task`/`priority` entries onto Today (stamping `log_date = today` on completion; future-only `Move (>)`).
+- [x] Replace WebView2 HTML5 drag with pointer-event mouse drag-and-drop (reorder before/after and drag-to-nest/reparent with cycle protection).

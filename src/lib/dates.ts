@@ -61,15 +61,13 @@ export function todayLocal(now: Date = new Date()): string {
   return formatLocalDate(now);
 }
 
-/** Date bounds for task migration: defaults to today on past views, tomorrow otherwise. */
-export function resolveMigrateBounds(activeDate: string, today: string = todayLocal()) {
+/** Date bounds for task migration: always targets tomorrow or later (unresolved past tasks auto-roll to Today). */
+export function resolveMigrateBounds(_activeDate: string, today: string = todayLocal()) {
   const tomorrow = addDays(today, 1);
-  const isPastView = activeDate < today;
-  const target = isPastView ? today : tomorrow;
   return {
-    minDate: target,
-    defaultDate: target,
-    quickLabel: isPastView ? ("Today" as const) : ("Tomorrow" as const),
-    quickDate: target,
+    minDate: tomorrow,
+    defaultDate: tomorrow,
+    quickLabel: "Tomorrow" as const,
+    quickDate: tomorrow,
   };
 }

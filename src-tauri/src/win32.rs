@@ -191,7 +191,8 @@ pub fn apply_tool_window_style(hwnd: isize, no_activate: bool) {
         DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, GWL_STYLE, WS_EX_APPWINDOW,
+        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_EX_APPWINDOW,
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU,
     };
     let hwnd = HWND(hwnd as *mut std::ffi::c_void);
@@ -221,6 +222,16 @@ pub fn apply_tool_window_style(hwnd: isize, no_activate: bool) {
             DWMWA_BORDER_COLOR,
             &no_border as *const _ as *const _,
             std::mem::size_of::<u32>() as u32,
+        );
+        // Flush cached non-client frame styles so DWM never draws a stale border on cold boot.
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
     }
 }

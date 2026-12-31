@@ -58,12 +58,12 @@ Define these exact tokens in `src/styles/tokens.css`:
    - Center: `< MON · DEC 14 >` in `JetBrains Mono 11px` uppercase (`#E8E2D5`). Clicking date jumps back to Today.
    - Right: **Settings gear** (`SettingsDrawer` slide-over), **Pin toggle** (turns `#2E7CF6` when pinned), and **Close** icon.
 2. **Rapid Bullet Log (Flex-1 scrollable body, `padding: 8px 10px`):**
-   - Clean vertical list of `EntryRow` items.
+   - Clean vertical list of `EntryRow` items. Clicking empty canvas whitespace below the list (or in an empty log) spawns an inline input row directly in the canvas (`Enter` adds and stays ready for the next line; empty `Enter`, `Esc`, or blur closes it).
    - **Nesting indentation:** `16px` per depth level with a subtle `1px solid #26292E` vertical guide line.
    - **Row anatomy:**
-     - Single clickable symbol (`□` Task, `*` Priority in `#FB923C`, `!` Inspiration in `#2E7CF6`, Calendar icon Event, `—` Note, `☑` Done task) in fixed-width `18px` monospace slot.
-     - Entry text (`280`-char max; click or `Enter` to edit inline with crisp `1px` `#2E7CF6` underline; entries `>70` chars clamp to 2 lines with an inline `more`/`less` toggle; migrated rows show muted text + subtle `moved` tag).
-     - Hover-only micro-actions on the right (`13px` muted icons): Move to tomorrow (curved arrow, only on open `task`/`priority`), Delete. Hidden until row hover/focus (and hidden during inline edit) to keep the list spotless.
+     - Single clickable symbol (`□` Task, `▶` Doing in `#2E7CF6`, `*` Priority in `#FB923C` or `#2E7CF6` when doing, `!` Inspiration in `#2E7CF6`, Calendar icon Event, `—` Note, `☑` Done task) in fixed-width `18px` monospace slot. Active `doing` rows carry a subtle `#2E7CF6` `2px` left inset accent and soft blue surface tint.
+     - Entry text (`280`-char max; click or `Enter` to edit inline with crisp `1px` `#2E7CF6` underline; entries `>70` chars clamp to 2 lines with an inline `more`/`less` toggle; migrated rows show muted text + subtle `moved` tag). Rows support pointer-event mouse drag-and-drop with a floating held-row ghost and parting-row shift (vertical 50/50 split reorders before/after with a `#2E7CF6` drop line; dragging right `>= 24px` switches to nesting inside with an indented `#2E7CF6` child bar).
+     - Hover-only micro-actions on the right (`13px` muted icons): Start/stop working (`W`, on unresolved `task`/`priority`), Move to tomorrow (curved arrow, only on unresolved `task`/`priority`), Delete. Hidden until row hover/focus (and hidden during inline edit) to keep the list spotless.
 3. **Smart Quick-Input Bar (`44px` height, top hairline border, `#1C1E22` bg):**
    - Left indicator showing active type symbol (`□`, `*`, `!`, calendar icon, `—`) as a single leading prefix (`* `, `! `, `- `, `o `) is consumed from the input (`Backspace` on empty reverts to `□`).
    - Borderless text input (`15px`, `#E8E2D5`, `280`-char max with compact `len/280` counter at `200+` chars, placeholder `Add task... (*, !, -, o)` in `#8E8A82`).
@@ -89,7 +89,8 @@ Define these exact tokens in `src/styles/tokens.css`:
 | `/` | Drawer open (not typing) | Focus Quick-Input Bar. |
 | `Enter` | Quick-Input | Add bullet entry immediately. |
 | `↑` / `↓` | Quick-Input / Row | Move focus between entries and Quick-Input Bar. |
-| `Space` | Focused row | Toggle task/priority completion (`□`/`*` ↔ `☑`). |
+| `Space` | Focused row | Toggle task/priority completion (`□`/`▶`/`*` ↔ `☑`). |
+| `W` | Focused row | Toggle `doing` state (`open` ↔ `doing`) on `task`/`priority` rows. |
 | `Shift + ←` / `Shift + →` | Focused open row | Cycle entry type (`□` Task ↔ `*` Priority ↔ `!` Inspiration ↔ Event ↔ `—` Note). |
 | `*` / `!` | Focused row | Toggle between Priority (`*`) / Inspiration (`!`) and Task (`□`). |
 | `Enter` | Focused row | Start inline editing. |

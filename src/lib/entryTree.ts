@@ -4,7 +4,7 @@ const STEP = 1000;
 const MIN_GAP = 0.0001;
 
 function isPinnedPriority(e: { entry_type?: string; status?: string }): boolean {
-  return e.entry_type === "priority" && e.status === "open";
+  return e.entry_type === "priority" && (e.status === "open" || e.status === "doing");
 }
 
 export function compareEntries(

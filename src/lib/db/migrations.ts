@@ -104,6 +104,50 @@ export const MIGRATIONS: Migration[] = [
         ON entries (parent_id, sort_order)`,
     ],
   },
+  {
+    version: 3,
+    statements: [
+      `DROP TABLE IF EXISTS entries_v3`,
+      `CREATE TABLE entries_v3 (
+        id                TEXT PRIMARY KEY,
+        collection        TEXT NOT NULL DEFAULT 'daily'
+                          CHECK (collection IN ('daily', 'inbox', 'future')),
+        log_date          TEXT,
+        parent_id         TEXT REFERENCES entries_v3(id) ON DELETE CASCADE,
+        sort_order        REAL NOT NULL DEFAULT 1000.0,
+        entry_type        TEXT NOT NULL DEFAULT 'task'
+                          CHECK (entry_type IN ('task', 'priority', 'inspiration', 'event', 'note')),
+        status            TEXT NOT NULL DEFAULT 'open'
+                          CHECK (status IN ('open', 'doing', 'done', 'migrated', 'scheduled')),
+        is_collapsed      INTEGER NOT NULL DEFAULT 0 CHECK (is_collapsed IN (0, 1)),
+        content           TEXT NOT NULL,
+        origin_entry_id   TEXT REFERENCES entries_v3(id) ON DELETE SET NULL,
+        migrated_to_id    TEXT REFERENCES entries_v3(id) ON DELETE SET NULL,
+        created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        completed_at      TEXT
+      )`,
+      `INSERT INTO entries_v3 (
+        id, collection, log_date, parent_id, sort_order, entry_type, status,
+        is_collapsed, content, origin_entry_id, migrated_to_id, created_at, updated_at, completed_at
+      )
+      SELECT
+        id, collection, log_date, NULL, sort_order, entry_type, status,
+        is_collapsed, content, NULL, NULL, created_at, updated_at, completed_at
+      FROM entries`,
+      `UPDATE entries_v3 SET
+        parent_id       = (SELECT e.parent_id FROM entries e WHERE e.id = entries_v3.id),
+        origin_entry_id = (SELECT e.origin_entry_id FROM entries e WHERE e.id = entries_v3.id),
+        migrated_to_id  = (SELECT e.migrated_to_id FROM entries e WHERE e.id = entries_v3.id)`,
+      `DELETE FROM entries`,
+      `DROP TABLE entries`,
+      `ALTER TABLE entries_v3 RENAME TO entries`,
+      `CREATE INDEX IF NOT EXISTS idx_entries_daily
+        ON entries (collection, log_date, parent_id, sort_order)`,
+      `CREATE INDEX IF NOT EXISTS idx_entries_parent
+        ON entries (parent_id, sort_order)`,
+    ],
+  },
 ];
 
 /** Apply pragmas, then every migration newer than the recorded version. */

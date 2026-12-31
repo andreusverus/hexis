@@ -15,7 +15,7 @@ User preferences (edge side, monitor, vertical offset, pin state, hotkey) are st
 
 ---
 
-## 2. SQLite Schema DDL (`v1`)
+## 2. SQLite Schema DDL (`v3`)
 
 ```sql
 PRAGMA journal_mode = WAL;
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS entries (
   entry_type        TEXT NOT NULL DEFAULT 'task'
                     CHECK (entry_type IN ('task', 'priority', 'inspiration', 'event', 'note')),
   status            TEXT NOT NULL DEFAULT 'open'
-                    CHECK (status IN ('open', 'done', 'migrated', 'scheduled')),
+                    CHECK (status IN ('open', 'doing', 'done', 'migrated', 'scheduled')),
 
   is_collapsed      INTEGER NOT NULL DEFAULT 0 CHECK (is_collapsed IN (0, 1)),    -- Collapse nested children
 
@@ -112,14 +112,13 @@ JavaScript `Date.prototype.getDay()` returns `0` (Sunday) through `6` (Saturday)
 
 ## 4. Core Query & Transaction Patterns
 
-### 4.1 Fetch Daily Log Tree
-Load all entries for a given `log_date` in a single flat query, then assemble the recursive tree in TypeScript (`O(n)` via `Map<id, EntryNode>`):
+### 4.1 Fetch Daily Log Tree (Virtual Rollover)
+Load entries for a given `log_date` in a single flat query, then assemble the recursive tree in TypeScript (`O(n)` via `Map<id, EntryNode>`):
 
-```sql
-SELECT * FROM entries
-WHERE collection = 'daily' AND log_date = ?
-ORDER BY sort_order ASC, created_at ASC;
-```
+- **Today (`log_date = today`):** Returns all rows with `log_date = today` plus a recursive CTE of unresolved `task` / `priority` entries (`status IN ('open', 'doing')` and `log_date < today`) and their descendants (no row duplication).
+- **Past date (`log_date < today`):** Returns rows with `log_date = date` excluding unresolved `task` / `priority` subtrees that rolled forward to Today.
+- **Completing a rolled-over task on Today:** Atomically stamps `log_date = today` across the task and its descendants so it remains in Today's completed history.
+- **Generalized reparenting (`move`):** Moves an entry under any `parent_id` (or `NULL` for root) between optional sibling neighbors with cycle protection and fractional `sort_order` rebalancing.
 
 ### 4.2 Manual Task Migration (`>`) Transaction
 Migrating an open task from `source_id` to `target_date` (e.g., Today) runs atomically:
@@ -168,7 +167,7 @@ Identical pattern to Migration, except the new entry sets `collection = 'future'
 ```ts
 export type CollectionType = 'daily';
 export type EntryType = 'task' | 'priority' | 'inspiration' | 'event' | 'note';
-export type EntryStatus = 'open' | 'done' | 'migrated';
+export type EntryStatus = 'open' | 'doing' | 'done' | 'migrated';
 
 export interface Entry {
   id: string;

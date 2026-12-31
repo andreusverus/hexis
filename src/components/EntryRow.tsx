@@ -1,33 +1,29 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { Calendar, ChevronDown, ChevronRight, Redo2, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Calendar, ChevronDown, ChevronRight, Play, Redo2, Trash2, Undo2 } from "lucide-react";
 import { Tooltip } from "./Tooltip";
 import { resolveMigrateBounds } from "../lib/dates";
-import { resolveDropNeighbors, resolveSiblingMove } from "../lib/entryReorder";
+import { resolveSiblingMove, type DropZone } from "../lib/entryReorder";
 import { MAX_ENTRY_CONTENT_LENGTH } from "../lib/parser";
 import { useHexisStore } from "../stores/useHexisStore";
 import type { EntryNode } from "../types/models";
 
-export interface DragInfo {
-  id: string;
-  parentId: string | null;
-}
-
 export interface DropTarget {
   id: string;
-  position: "before" | "after";
+  zone: DropZone;
 }
 
 interface EntryRowProps {
   node: EntryNode;
   siblings: readonly EntryNode[];
   parentDone?: boolean;
+  resetToken: number;
   activePopover: string | null;
   setActivePopover: (next: string | null) => void;
   setAddingChildForId: (next: string | null) => void;
-  dragInfo: DragInfo | null;
-  setDragInfo: (next: DragInfo | null) => void;
+  isDragging: boolean;
   dropTarget: DropTarget | null;
-  setDropTarget: (next: DropTarget | null) => void;
+  onRowPointerDown: (id: string, e: ReactPointerEvent<HTMLDivElement>) => void;
+  wasJustDragged: () => boolean;
 }
 
 function focusRow(id: string) {
@@ -36,11 +32,12 @@ function focusRow(id: string) {
   });
 }
 
-function getSymbol(node: EntryNode): string {
+export function getEntrySymbol(node: EntryNode): string {
   if (node.status === "done") {
     return node.entry_type === "task" || node.entry_type === "priority" ? "☑" : "×";
   }
   if (node.entry_type === "priority") return "*";
+  if (node.status === "doing") return "▶";
   if (node.entry_type === "inspiration") return "!";
   if (node.entry_type === "event") return "📅";
   if (node.entry_type === "note") return "—";
@@ -51,16 +48,18 @@ export function EntryRow({
   node,
   siblings,
   parentDone = false,
+  resetToken,
   activePopover,
   setActivePopover,
   setAddingChildForId,
-  dragInfo,
-  setDragInfo,
+  isDragging,
   dropTarget,
-  setDropTarget,
+  onRowPointerDown,
+  wasJustDragged,
 }: EntryRowProps) {
   const activeDate = useHexisStore((s) => s.date);
   const toggleDone = useHexisStore((s) => s.toggleDone);
+  const toggleDoing = useHexisStore((s) => s.toggleDoing);
   const editContent = useHexisStore((s) => s.editContent);
   const cycleEntryType = useHexisStore((s) => s.cycleEntryType);
   const toggleEntryType = useHexisStore((s) => s.toggleEntryType);
@@ -94,16 +93,23 @@ export function EntryRow({
     }
   }, [editing]);
 
+  // Cancel active inline editing when the drawer closes or reopens.
+  useEffect(() => {
+    if (resetToken === 0) return;
+    setEditing(false);
+    setDraft(node.content);
+  }, [resetToken, node.content]);
+
   const isMigrateOpen = activePopover === node.id;
-  const isMuted = node.status !== "open";
+  const isDoing = node.status === "doing";
   const isDone = node.status === "done";
   const isMigrated = node.status === "migrated";
+  const isMuted = node.status !== "open" && node.status !== "doing";
   const isStruck = isDone || parentDone;
-  const canToggleTask =
-    (node.entry_type === "task" || node.entry_type === "priority") &&
-    (node.status === "open" || node.status === "done");
-  const canMigrate =
-    node.status === "open" && (node.entry_type === "task" || node.entry_type === "priority");
+  const isTaskLike = node.entry_type === "task" || node.entry_type === "priority";
+  const canToggleTask = isTaskLike && (node.status === "open" || node.status === "doing" || node.status === "done");
+  const canToggleDoing = isTaskLike && (node.status === "open" || node.status === "doing");
+  const canMigrate = isTaskLike && (node.status === "open" || node.status === "doing");
   const hasChildren = node.children.length > 0;
   const isCollapsed = node.is_collapsed === 1;
 
@@ -157,6 +163,11 @@ export function EntryRow({
     if (e.key === " " && canToggleTask) {
       e.preventDefault();
       void toggleDone(node.id).then(() => focusRow(node.id));
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "w" || e.key === "W") && canToggleDoing) {
+      e.preventDefault();
+      void toggleDoing(node.id).then(() => focusRow(node.id));
       return;
     }
     if (e.key === "Enter" && e.shiftKey) {
@@ -223,67 +234,43 @@ export function EntryRow({
     }
   };
 
-  const handleDragStart = (e: DragEvent<HTMLDivElement>) => {
-    if (editing) {
-      e.preventDefault();
-      return;
-    }
-    e.stopPropagation();
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", node.id);
-    setDragInfo({ id: node.id, parentId: node.parent_id });
-  };
-
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-    if (!dragInfo || dragInfo.id === node.id || dragInfo.parentId !== node.parent_id) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = "move";
-    const rect = e.currentTarget.getBoundingClientRect();
-    const position = e.clientY - rect.top < rect.height / 2 ? "before" : "after";
-    if (dropTarget?.id !== node.id || dropTarget.position !== position) {
-      setDropTarget({ id: node.id, position });
-    }
-  };
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    if (!dragInfo || dragInfo.id === node.id || dragInfo.parentId !== node.parent_id) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const position = dropTarget?.id === node.id ? dropTarget.position : "after";
-    const neighbors = resolveDropNeighbors(siblings, dragInfo.id, node.id, position);
-    setDragInfo(null);
-    setDropTarget(null);
-    if (neighbors) {
-      void reorder(dragInfo.id, neighbors.prevId, neighbors.nextId);
-    }
-  };
-
-  const dropIndicatorClass =
-    dropTarget?.id === node.id
-      ? dropTarget.position === "before"
-        ? "border-t-2 border-t-accent-blue"
-        : "border-b-2 border-b-accent-blue"
-      : "";
+  const isDropTarget = dropTarget?.id === node.id;
+  const dropZone = isDropTarget ? dropTarget.zone : null;
+  const shiftClass =
+    dropZone === "before"
+      ? "translate-y-[4px]"
+      : dropZone === "after"
+        ? "-translate-y-[4px]"
+        : "translate-y-0";
 
   return (
-    <div>
+    <div className="relative">
+      {dropZone === "before" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-[1px] right-1 left-1 z-20 flex items-center"
+        >
+          <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-accent-blue" />
+          <span className="h-[2px] flex-1 bg-accent-blue" />
+        </div>
+      )}
       <div
         data-entry-row
         data-entry-id={node.id}
         tabIndex={0}
-        draggable={!editing}
         onKeyDown={handleRowKeyDown}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
-        onDragEnd={() => {
-          setDragInfo(null);
-          setDropTarget(null);
+        onPointerDown={(e) => {
+          if (!editing) onRowPointerDown(node.id, e);
         }}
-        className={`group flex min-h-[28px] items-start gap-1 rounded-[6px] px-1 py-1 hover:bg-bg-elevated focus:bg-bg-elevated focus:outline-none ${
-          editing ? "bg-bg-elevated" : ""
-        } ${dropIndicatorClass}`}
+        className={`group flex min-h-[28px] items-start gap-1 rounded-[6px] px-1 py-1 transition-[transform,opacity,background-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-bg-elevated focus:bg-bg-elevated focus:outline-none ${shiftClass} ${
+          editing ? "bg-bg-elevated" : "select-none touch-none cursor-grab"
+        } ${
+          isDoing ? "bg-accent-blue-soft/50 shadow-[inset_2px_0_0_var(--accent-blue)]" : ""
+        } ${
+          isDragging ? "cursor-grabbing opacity-25 ring-1 ring-dashed ring-border-subtle" : ""
+        } ${
+          dropZone === "inside" ? "bg-accent-blue-soft ring-1 ring-accent-blue/80" : ""
+        }`}
       >
         <span className="mt-[2px] flex w-[14px] shrink-0 items-center justify-center">
           {hasChildren ? (
@@ -312,17 +299,19 @@ export function EntryRow({
           } ${
             isMuted || parentDone
               ? "text-text-muted"
-              : node.entry_type === "priority"
-                ? "text-accent-orange"
-                : node.entry_type === "inspiration"
-                  ? "text-accent-blue"
-                  : "text-text-primary"
+              : isDoing
+                ? "text-accent-blue"
+                : node.entry_type === "priority"
+                  ? "text-accent-orange"
+                  : node.entry_type === "inspiration"
+                    ? "text-accent-blue"
+                    : "text-text-primary"
           }`}
         >
           {node.status !== "done" && node.entry_type === "event" ? (
             <Calendar size={13} strokeWidth={1.75} className="inline-block align-[-2px]" />
           ) : (
-            getSymbol(node)
+            getEntrySymbol(node)
           )}
         </button>
 
@@ -345,10 +334,11 @@ export function EntryRow({
           <div className="min-w-0 flex-1">
             <span
               onClick={() => {
+                if (wasJustDragged()) return;
                 setDraft(node.content);
                 setEditing(true);
               }}
-              className={`cursor-text break-words text-[15px] leading-[1.45] ${
+              className={`break-words text-[15px] leading-[1.45] ${
                 node.content.length > 70 && !textExpanded
                   ? "line-clamp-2 overflow-hidden"
                   : "block"
@@ -384,46 +374,83 @@ export function EntryRow({
 
         {!editing && (
           <span className="flex shrink-0 items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-          {canMigrate && (
-            <Tooltip content={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}>
+            {canToggleDoing && (
+              <Tooltip content={isDoing ? "Stop working (W)" : "Start working (W)"}>
+                <button
+                  type="button"
+                  aria-label={isDoing ? "Stop working" : "Start working"}
+                  aria-pressed={isDoing}
+                  onClick={() => void toggleDoing(node.id)}
+                  className={`flex h-5 w-5 cursor-pointer items-center justify-center rounded hover:bg-bg-base focus:outline-none ${
+                    isDoing ? "text-accent-blue" : "text-text-muted hover:text-text-primary"
+                  }`}
+                >
+                  <Play size={12} strokeWidth={1.75} className={isDoing ? "fill-current" : undefined} />
+                </button>
+              </Tooltip>
+            )}
+            {canMigrate && (
+              <Tooltip content={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}>
+                <button
+                  type="button"
+                  aria-label={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}
+                  onClick={() => {
+                    setTargetDate(migrateBounds.defaultDate);
+                    setActivePopover(isMigrateOpen ? null : node.id);
+                  }}
+                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
+                >
+                  <Redo2 size={13} strokeWidth={1.75} />
+                </button>
+              </Tooltip>
+            )}
+            {isMigrated && (
+              <Tooltip content="Undo move">
+                <button
+                  type="button"
+                  aria-label="Undo move"
+                  onClick={() => void unmigrate(node.id)}
+                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
+                >
+                  <Undo2 size={13} strokeWidth={1.75} />
+                </button>
+              </Tooltip>
+            )}
+            <Tooltip content="Delete">
               <button
                 type="button"
-                aria-label={`Move to ${migrateBounds.quickLabel.toLowerCase()}`}
-                onClick={() => {
-                  setTargetDate(migrateBounds.defaultDate);
-                  setActivePopover(isMigrateOpen ? null : node.id);
-                }}
+                aria-label="Delete entry"
+                onClick={() => void deleteEntry(node.id)}
                 className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
               >
-                <Redo2 size={13} strokeWidth={1.75} />
+                <Trash2 size={13} strokeWidth={1.75} />
               </button>
             </Tooltip>
-          )}
-          {isMigrated && (
-            <Tooltip content="Undo move">
-              <button
-                type="button"
-                aria-label="Undo move"
-                onClick={() => void unmigrate(node.id)}
-                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
-              >
-                <Undo2 size={13} strokeWidth={1.75} />
-              </button>
-            </Tooltip>
-          )}
-          <Tooltip content="Delete">
-            <button
-              type="button"
-              aria-label="Delete entry"
-              onClick={() => void deleteEntry(node.id)}
-              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-bg-base hover:text-text-primary focus:outline-none"
-            >
-              <Trash2 size={13} strokeWidth={1.75} />
-            </button>
-          </Tooltip>
-        </span>
+          </span>
         )}
       </div>
+
+      {dropZone === "after" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1 -bottom-[1px] left-1 z-20 flex items-center"
+        >
+          <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-accent-blue" />
+          <span className="h-[2px] flex-1 bg-accent-blue" />
+        </div>
+      )}
+      {dropZone === "inside" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1 -bottom-[1px] left-7 z-20 flex items-center gap-1"
+        >
+          <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-accent-blue" />
+          <span className="h-[2px] flex-1 bg-accent-blue" />
+          <span className="rounded bg-bg-elevated px-1 font-mono text-[10px] text-accent-blue">
+            nest
+          </span>
+        </div>
+      )}
 
       {isMigrateOpen && (
         <div

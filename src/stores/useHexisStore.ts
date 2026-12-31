@@ -30,8 +30,6 @@ export interface HexisState {
   habits: HabitWithStatus[];
   /** All active habits in display order, regardless of weekday schedule (Habit Manager). */
   allHabits: Habit[];
-  /** Open task/priority count on yesterday, populated only when viewing Today. */
-  yesterdayOpenCount: number;
   /** Subtree removed by the last delete, kept for undo. */
   lastDeleted: Entry[] | null;
   /** Habit IDs removed by the last habit delete, kept for undo. */
@@ -43,6 +41,7 @@ export interface HexisState {
   shiftDate(days: number): Promise<void>;
   addEntry(input: string, parentId?: string | null): Promise<Entry | null>;
   toggleDone(id: string): Promise<void>;
+  toggleDoing(id: string): Promise<void>;
   editContent(id: string, content: string): Promise<void>;
   cycleEntryType(id: string, dir: 1 | -1): Promise<void>;
   toggleEntryType(id: string, target: "priority" | "inspiration"): Promise<void>;
@@ -52,6 +51,7 @@ export interface HexisState {
   indent(id: string): Promise<void>;
   outdent(id: string): Promise<void>;
   reorder(id: string, prevId: string | null, nextId: string | null): Promise<void>;
+  moveEntry(id: string, parentId: string | null, prevId: string | null, nextId: string | null): Promise<void>;
   migrate(id: string, targetDate: string): Promise<void>;
   unmigrate(id: string): Promise<void>;
   toggleHabit(id: string): Promise<void>;
@@ -83,16 +83,13 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       const d = need();
       const { collection, date } = get();
       const todayStr = d.today();
-      const isViewingToday = collection === "daily" && date === todayStr;
-      const [tree, habits, allHabits, stats, yStats] = await Promise.all([
-        d.entries.tree(collection, viewKey(collection, date)),
+      const [tree, habits, allHabits, stats] = await Promise.all([
+        d.entries.tree(collection, viewKey(collection, date), todayStr),
         d.habits.listForDate(date),
         d.habits.listAllActive(),
-        d.entries.taskStats(todayStr),
-        isViewingToday ? d.entries.taskStats(addDays(todayStr, -1)) : Promise.resolve(null),
+        d.entries.taskStats(todayStr, true),
       ]);
-      const yesterdayOpenCount = yStats ? Math.max(0, yStats.total - yStats.done) : 0;
-      set({ tree, habits, allHabits, yesterdayOpenCount });
+      set({ tree, habits, allHabits });
       await d.emitStats(stats);
     };
     const mutate = (fn: (d: HexisDeps) => Promise<unknown>) => async () => {
@@ -107,7 +104,6 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       tree: [],
       habits: [],
       allHabits: [],
-      yesterdayOpenCount: 0,
       lastDeleted: null,
       lastDeletedHabits: null,
 
@@ -159,8 +155,21 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       async toggleDone(id) {
         await mutate(async (d) => {
           const e = await d.entries.get(id);
-          if (e && (e.status === "open" || e.status === "done")) {
-            await d.entries.update(id, { status: e.status === "done" ? "open" : "done" });
+          if (e && (e.status === "open" || e.status === "doing" || e.status === "done")) {
+            const next = e.status === "done" ? "open" : "done";
+            const todayStr = d.today();
+            const stampDate = next === "done" && get().date === todayStr ? todayStr : undefined;
+            await d.entries.update(id, { status: next, stampDate });
+          }
+        })();
+      },
+
+      async toggleDoing(id) {
+        await mutate(async (d) => {
+          const e = await d.entries.get(id);
+          if (!e || (e.entry_type !== "task" && e.entry_type !== "priority")) return;
+          if (e.status === "open" || e.status === "doing") {
+            await d.entries.update(id, { status: e.status === "doing" ? "open" : "doing" });
           }
         })();
       },
@@ -174,9 +183,10 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
         const order = ["task", "priority", "inspiration", "event", "note"] as const;
         await mutate(async (d) => {
           const e = await d.entries.get(id);
-          if (!e || e.status !== "open") return;
+          if (!e || (e.status !== "open" && e.status !== "doing")) return;
           const next = order[(order.indexOf(e.entry_type) + dir + order.length) % order.length];
-          await d.entries.update(id, { entry_type: next });
+          const resetDoing = e.status === "doing" && next !== "task" && next !== "priority";
+          await d.entries.update(id, resetDoing ? { entry_type: next, status: "open" } : { entry_type: next });
         })();
       },
 
@@ -184,8 +194,11 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
         await mutate(async (d) => {
           const e = await d.entries.get(id);
           if (!e) return;
-          if (e.status !== "open" && !(target === "priority" && e.status === "done")) return;
-          await d.entries.update(id, { entry_type: e.entry_type === target ? "task" : target });
+          const isUnresolved = e.status === "open" || e.status === "doing";
+          if (!isUnresolved && !(target === "priority" && e.status === "done")) return;
+          const nextType = e.entry_type === target ? "task" : target;
+          const resetDoing = e.status === "doing" && nextType !== "task" && nextType !== "priority";
+          await d.entries.update(id, resetDoing ? { entry_type: nextType, status: "open" } : { entry_type: nextType });
         })();
       },
 
@@ -208,6 +221,7 @@ export function createHexisStore(loadDeps: () => Promise<HexisDeps>) {
       indent: (id) => mutate((d) => d.entries.indent(id))(),
       outdent: (id) => mutate((d) => d.entries.outdent(id))(),
       reorder: (id, prevId, nextId) => mutate((d) => d.entries.reorder(id, prevId, nextId))(),
+      moveEntry: (id, parentId, prevId, nextId) => mutate((d) => d.entries.move(id, parentId, prevId, nextId))(),
       migrate: (id, targetDate) => mutate((d) => d.entries.migrate(id, targetDate))(),
       unmigrate: (id) => mutate((d) => d.entries.unmigrate(id))(),
       toggleHabit: (id) => mutate((d) => d.habits.toggle(id, get().date))(),

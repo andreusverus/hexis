@@ -1,6 +1,6 @@
 export type CollectionType = "daily";
 export type EntryType = "task" | "priority" | "inspiration" | "event" | "note";
-export type EntryStatus = "open" | "done" | "migrated";
+export type EntryStatus = "open" | "doing" | "done" | "migrated";
 
 export interface Entry {
   id: string;
